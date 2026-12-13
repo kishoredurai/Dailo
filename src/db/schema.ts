@@ -1,0 +1,189 @@
+import { relations, sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const workCategoryEnum = pgEnum("work_category", ["PROJECT", "GENERAL"]);
+export const taskStatusEnum = pgEnum("task_status", ["TODO", "IN_PROGRESS", "DONE"]);
+export const backupProviderEnum = pgEnum("backup_provider", ["NONE", "GITHUB", "S3", "GCS"]);
+
+export const users = pgTable("users", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  emailVerified: boolean("email_verified").default(false).notNull(),
+  image: text("image"),
+  timezone: text("timezone").default("Asia/Kolkata").notNull(),
+
+  // Reminder Settings
+  reminderEnabled: boolean("reminder_enabled").default(true).notNull(),
+  reminderTime: text("reminder_time").default("20:30").notNull(), // 24h format (e.g., 8:30 PM)
+
+  // Backup Settings (Sensitive fields stored encrypted via AES-256-GCM)
+  activeBackupProvider: backupProviderEnum("active_backup_provider").default("NONE").notNull(),
+  encryptedBackupConfig: text("encrypted_backup_config"),
+  lastBackupAt: timestamp("last_backup_at"),
+
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+// Better Auth tables. Passwords live in accounts.password (provider "credential").
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    token: text("token").notNull().unique(),
+    expiresAt: timestamp("expires_at").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("sessions_user_id_idx").on(table.userId)],
+);
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at"),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("accounts_user_id_idx").on(table.userId)],
+);
+
+export const verifications = pgTable(
+  "verifications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("verifications_identifier_idx").on(table.identifier)],
+);
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: text("name").notNull(),
+    colorHex: text("color_hex").default("#3b82f6").notNull(),
+    isArchived: boolean("is_archived").default(false).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    // @project mentions in quick entry resolve by name, so names must be unique per user.
+    uniqueIndex("projects_user_name_unique").on(table.userId, sql`lower(${table.name})`),
+  ],
+);
+
+export const workLogs = pgTable(
+  "work_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    category: workCategoryEnum("category").notNull(),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    status: taskStatusEnum("status").default("DONE").notNull(),
+    durationMinutes: integer("duration_minutes").default(0).notNull(),
+    // The calendar day in the user's timezone, as 'YYYY-MM-DD'.
+    workDate: date("work_date", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("work_logs_user_date_idx").on(table.userId, table.workDate),
+    index("work_logs_project_id_idx").on(table.projectId),
+  ],
+);
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    deviceLabel: text("device_label"), // e.g., "Pixel / iPhone Safari PWA"
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("push_subscriptions_user_id_idx").on(table.userId)],
+);
+
+export const usersRelations = relations(users, ({ many }) => ({
+  projects: many(projects),
+  workLogs: many(workLogs),
+  pushSubscriptions: many(pushSubscriptions),
+}));
+
+export const projectsRelations = relations(projects, ({ one, many }) => ({
+  user: one(users, { fields: [projects.userId], references: [users.id] }),
+  workLogs: many(workLogs),
+}));
+
+export const workLogsRelations = relations(workLogs, ({ one }) => ({
+  user: one(users, { fields: [workLogs.userId], references: [users.id] }),
+  project: one(projects, { fields: [workLogs.projectId], references: [projects.id] }),
+}));
+
+export const pushSubscriptionsRelations = relations(pushSubscriptions, ({ one }) => ({
+  user: one(users, { fields: [pushSubscriptions.userId], references: [users.id] }),
+}));
+
+export type User = typeof users.$inferSelect;
+export type Project = typeof projects.$inferSelect;
+export type WorkLog = typeof workLogs.$inferSelect;
+export type NewWorkLog = typeof workLogs.$inferInsert;
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+export type WorkCategory = (typeof workCategoryEnum.enumValues)[number];
+export type TaskStatus = (typeof taskStatusEnum.enumValues)[number];
+export type BackupProvider = (typeof backupProviderEnum.enumValues)[number];

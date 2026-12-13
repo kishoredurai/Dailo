@@ -6,7 +6,7 @@ RUN      := $(COMPOSE) run --rm app
 RUN_NODB := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down logs ps sh install npm lint typecheck build
+.PHONY: help env up down logs ps sh install npm lint typecheck build db-generate db-migrate db-push db-studio db-shell
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -44,3 +44,18 @@ typecheck: ## Type-check the project
 
 build: ## Create a production build
 	$(RUN) npm run build
+
+db-generate: ## Generate a SQL migration from src/db/schema.ts
+	$(RUN_NODB) npm run db:generate
+
+db-migrate: ## Apply pending migrations (also runs on 'make up')
+	$(RUN) npm run db:migrate
+
+db-push: ## Push the schema straight to the database (prototyping)
+	$(RUN) npm run db:push
+
+db-studio: ## Open Drizzle Studio at https://local.drizzle.studio
+	$(COMPOSE) run --rm -p 4983:4983 app npm run db:studio
+
+db-shell: ## Open psql in the Postgres container
+	$(COMPOSE) exec db psql -U dailo -d dailo
