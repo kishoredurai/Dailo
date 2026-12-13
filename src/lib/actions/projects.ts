@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
-import { projects } from "@/db/schema";
+import { projects, workLogs } from "@/db/schema";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
 import { type ProjectInput, projectInputSchema, projectSlug } from "@/lib/projects";
 import { requireUser } from "@/lib/session";
@@ -76,15 +76,21 @@ export async function setProjectArchived(id: string, archived: boolean): Promise
   return ok();
 }
 
-/** Work logs survive deletion; the foreign key sets their project to null. */
+/** Work logs survive deletion as general work; the foreign key clears their project. */
 export async function deleteProject(id: string): Promise<ActionResult> {
   const user = await requireUser();
   if (!idSchema.safeParse(id).success) return fail(NOT_FOUND);
 
-  const deleted = await db
-    .delete(projects)
-    .where(and(eq(projects.id, id), eq(projects.userId, user.id)))
-    .returning({ id: projects.id });
+  const deleted = await db.transaction(async (tx) => {
+    await tx
+      .update(workLogs)
+      .set({ category: "GENERAL" })
+      .where(and(eq(workLogs.projectId, id), eq(workLogs.userId, user.id)));
+    return tx
+      .delete(projects)
+      .where(and(eq(projects.id, id), eq(projects.userId, user.id)))
+      .returning({ id: projects.id });
+  });
   if (deleted.length === 0) return fail(NOT_FOUND);
   refresh();
   return ok();
