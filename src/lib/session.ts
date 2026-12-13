@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { auth } from "@/lib/auth";
+import { getAuth } from "@/lib/auth";
 import { DEFAULT_TIMEZONE } from "@/lib/dates";
 
 export type CurrentUser = {
@@ -14,7 +14,10 @@ export type CurrentUser = {
 };
 
 /** The validated session for this request, or null. Deduplicated per request. */
-export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
+export const getSession = cache(async () => {
+  const requestHeaders = await headers();
+  return getAuth().api.getSession({ headers: requestHeaders });
+});
 
 /**
  * Every page section, Server Action and Route Handler that touches user data
