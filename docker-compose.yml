@@ -1,0 +1,41 @@
+name: dailo
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dailo
+      POSTGRES_PASSWORD: dailo
+      POSTGRES_DB: dailo
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dailo -d dailo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      target: dev
+    image: dailo-dev
+    command: ["npm", "run", "dev"]
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - .:/app
+      - npm-cache:/root/.npm
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  npm-cache:
