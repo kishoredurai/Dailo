@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDaysIcon, CalendarRangeIcon, FolderKanbanIcon, type LucideIcon } from "lucide-react";
+import { CalendarDaysIcon, CalendarRangeIcon, FolderKanbanIcon, type LucideIcon, SettingsIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,6 +13,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Today", icon: CalendarDaysIcon },
   { href: "/weekly", label: "Weekly", icon: CalendarRangeIcon },
   { href: "/projects", label: "Projects", icon: FolderKanbanIcon },
+  { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
 const spring = { type: "spring", bounce: 0.18, duration: 0.5 } as const;

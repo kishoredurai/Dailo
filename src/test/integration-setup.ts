@@ -5,6 +5,10 @@ import { signInAs } from "@/test/session";
 
 // Must run before anything imports @/db, which connects with DATABASE_URL.
 process.env.DATABASE_URL = testDatabaseUrl();
+process.env.ENCRYPTION_SECRET ||= "0123456789abcdef".repeat(4);
+process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||= "test-vapid-public-key";
+process.env.VAPID_PRIVATE_KEY ||= "test-vapid-private-key";
+process.env.VAPID_SUBJECT ||= "mailto:test@example.test";
 const { db } = await import("@/db");
 
 // The real module reads Better Auth cookies from the request; tests pick the user directly.
@@ -14,7 +18,20 @@ vi.mock("@/lib/session", async () => {
 });
 
 // refresh() only works inside a real Server Action request.
-vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+vi.mock("next/cache", () => ({
+  refresh: vi.fn(),
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+}));
+
+// No test may reach a real push service; tests set the outcome per call.
+vi.mock("web-push", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("web-push")>()),
+  setVapidDetails: vi.fn(),
+  sendNotification: vi.fn(async () => ({ statusCode: 201, body: "", headers: {} })),
+}));
 
 beforeEach(async () => {
   signInAs(null);

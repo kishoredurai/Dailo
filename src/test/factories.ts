@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { projects, users, workLogs, type NewWorkLog } from "@/db/schema";
+import { projects, pushSubscriptions, users, workLogs, type NewWorkLog } from "@/db/schema";
 import type { CurrentUser } from "@/lib/session";
 
 let sequence = 0;
@@ -20,6 +20,25 @@ export async function createProject(userId: string, overrides: Partial<typeof pr
     .values({ userId, name: `Project ${sequence}`, ...overrides })
     .returning();
   return project;
+}
+
+export async function createPushSubscription(
+  userId: string,
+  overrides: Partial<typeof pushSubscriptions.$inferInsert> = {},
+) {
+  sequence += 1;
+  const [subscription] = await db
+    .insert(pushSubscriptions)
+    .values({
+      userId,
+      endpoint: `https://fcm.googleapis.com/fcm/send/device-${sequence}`,
+      p256dh: `p256dh-${sequence}`,
+      auth: `auth-${sequence}`,
+      deviceLabel: "Chrome on Android",
+      ...overrides,
+    })
+    .returning();
+  return subscription;
 }
 
 export async function createWorkLog(userId: string, overrides: Partial<NewWorkLog> = {}) {

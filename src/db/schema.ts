@@ -27,6 +27,10 @@ export const users = pgTable("users", {
   // Reminder Settings
   reminderEnabled: boolean("reminder_enabled").default(true).notNull(),
   reminderTime: text("reminder_time").default("20:30").notNull(), // 24h format (e.g., 8:30 PM)
+  // Optional Telegram chat id and webhook URL, encrypted like the backup config.
+  encryptedAlertConfig: text("encrypted_alert_config"),
+  // At most one reminder per local day; the cron claims a user by setting this.
+  lastReminderSentAt: timestamp("last_reminder_sent_at"),
 
   // Backup Settings (Sensitive fields stored encrypted via AES-256-GCM)
   activeBackupProvider: backupProviderEnum("active_backup_provider").default("NONE").notNull(),
