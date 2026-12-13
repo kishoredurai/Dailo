@@ -18,6 +18,7 @@ const rawPrivateKey = ecdh.getPrivateKey();
 rawPrivateKey.copy(vapidPrivateKey, 32 - rawPrivateKey.length);
 
 const secrets = {
+  POSTGRES_PASSWORD: randomBytes(24).toString("hex"),
   AUTH_SECRET: randomBytes(32).toString("base64"),
   ENCRYPTION_SECRET: randomBytes(32).toString("hex"),
   CRON_SECRET: randomBytes(24).toString("hex"),

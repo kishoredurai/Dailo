@@ -1,0 +1,59 @@
+# Self-hosted production stack: make prod-up (or docker compose -f docker-compose.prod.yml up -d --build)
+name: dailo-prod
+
+# The bundled database's URL, built from POSTGRES_PASSWORD; DATABASE_URL in .env is not used here.
+x-database-url: &database-url postgresql://dailo:${POSTGRES_PASSWORD:-dailo}@db:5432/dailo
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dailo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dailo}
+      POSTGRES_DB: dailo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dailo -d dailo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    env_file: .env
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: *database-url
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  cron:
+    image: alpine:3.22
+    restart: unless-stopped
+    command: ["sh", "/cron.sh"]
+    env_file: .env
+    volumes:
+      - ./scripts/cron.sh:/cron.sh:ro
+    depends_on:
+      - app
+
+volumes:
+  pgdata:

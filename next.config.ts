@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The runner stage of the Dockerfile copies .next/standalone.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ["@google-cloud/storage"],

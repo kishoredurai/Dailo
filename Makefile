@@ -2,11 +2,12 @@
 
 DOCKER   ?= $(shell command -v docker 2>/dev/null || echo $(HOME)/.docker/bin/docker)
 COMPOSE  := $(DOCKER) compose
+PROD     := $(COMPOSE) -f docker-compose.prod.yml
 RUN      := $(COMPOSE) run --rm app
 RUN_NODB := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down logs ps sh install npm lint typecheck test test-integration build icons db-generate db-migrate db-push db-studio db-shell
+.PHONY: help env up down logs ps sh install npm lint typecheck test test-integration build icons db-generate db-migrate db-push db-studio db-shell prod-up prod-down prod-logs
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -68,3 +69,13 @@ db-studio: ## Open Drizzle Studio at https://local.drizzle.studio
 
 db-shell: ## Open psql in the Postgres container
 	$(COMPOSE) exec db psql -U dailo -d dailo
+
+prod-up: ## Build and start the production stack (docker-compose.prod.yml)
+	$(PROD) up -d --build
+	@echo "Dailo (production) is starting on http://localhost:3000"
+
+prod-down: ## Stop the production stack
+	$(PROD) down
+
+prod-logs: ## Follow the production app logs
+	$(PROD) logs -f app
