@@ -4,6 +4,7 @@ import { CalendarDaysIcon, FolderKanbanIcon, type LucideIcon } from "lucide-reac
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { QuickEntryFab } from "@/components/quick-entry-trigger";
 import { cn } from "@/lib/utils";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -49,35 +50,42 @@ export function DesktopNav() {
 
 export function MobileNav() {
   const pathname = usePathname();
+  const middle = Math.ceil(NAV_ITEMS.length / 2);
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
-      <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = isActive(pathname, href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
-                active ? "text-primary" : "text-muted-foreground",
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="mobile-nav-indicator"
-                  className="absolute top-0 h-0.5 w-10 rounded-full bg-primary"
-                  transition={spring}
-                />
-              )}
-              <Icon className="size-5" />
-              {label}
-            </Link>
-          );
-        })}
+      <div className="mx-auto flex max-w-md items-center justify-around px-2">
+        {NAV_ITEMS.slice(0, middle).map((item) => (
+          <MobileNavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+        ))}
+        <QuickEntryFab />
+        {NAV_ITEMS.slice(middle).map((item) => (
+          <MobileNavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+        ))}
       </div>
     </nav>
+  );
+}
+
+function MobileNavLink({ item: { href, label, icon: Icon }, active }: { item: NavItem; active: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
+        active ? "text-primary" : "text-muted-foreground",
+      )}
+    >
+      {active && (
+        <motion.span
+          layoutId="mobile-nav-indicator"
+          className="absolute top-0 h-0.5 w-10 rounded-full bg-primary"
+          transition={spring}
+        />
+      )}
+      <Icon className="size-5" />
+      {label}
+    </Link>
   );
 }
