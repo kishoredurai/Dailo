@@ -29,7 +29,7 @@ export type WeeklyMatrix = {
   entryCount: number;
 };
 
-const rowKey = (project: DayLogProject | null) => project?.id ?? "general";
+export const rowKey = (project: DayLogProject | null) => project?.id ?? "general";
 
 /** Aggregates entries the same way the SQL rollup does, for callers that already have them. */
 export function rollupEntries(entries: readonly DayLog[]): WeeklyRollupCell[] {

@@ -4,7 +4,7 @@ import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { easeOutExpo } from "@/components/motion/fade-in";
 import { useQuickEntry } from "@/components/quick-entry-provider";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,8 @@ import { formatDuration } from "@/lib/duration";
 import { isPlainClick } from "@/lib/events";
 import { weekHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import type { WeeklyMatrix as Matrix } from "@/lib/weekly";
+import { type WeeklyMatrix as Matrix, weeklyMarkdown } from "@/lib/weekly";
+import type { DayLog } from "@/lib/work-logs";
 
 const spring = { type: "spring", bounce: 0.15, duration: 0.6 } as const;
 
@@ -26,12 +27,13 @@ type WeeklyViewProps = {
   currentWeekStart: string;
   today: string;
   matrix: Matrix;
-  markdown: string;
+  entries: DayLog[];
 };
 
-export function WeeklyView({ weekStart, currentWeekStart, today, matrix, markdown }: WeeklyViewProps) {
+export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries }: WeeklyViewProps) {
   const router = useRouter();
   const { openQuickEntry } = useQuickEntry();
+  const markdown = useMemo(() => weeklyMarkdown(matrix, entries), [matrix, entries]);
 
   // The heading follows the week being navigated to before the server responds.
   const [targetWeek, setTargetWeek] = useState(weekStart);
@@ -157,7 +159,7 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, markdow
                   </h2>
                   <MarkdownExport markdown={markdown} filename={`dailo-${isoWeekKey(weekStart)}.md`} />
                 </div>
-                <WeeklyMatrix matrix={matrix} today={today} />
+                <WeeklyMatrix matrix={matrix} entries={entries} today={today} />
               </section>
             </>
           )}

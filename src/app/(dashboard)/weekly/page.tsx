@@ -6,7 +6,7 @@ import { addDays, parseIsoWeekKey, startOfIsoWeek, todayKey } from "@/lib/dates"
 import { weeklyRollup } from "@/lib/queries/weekly";
 import { listLogsInRange } from "@/lib/queries/work-logs";
 import { requireUser } from "@/lib/session";
-import { buildWeeklyMatrix, weeklyMarkdown } from "@/lib/weekly";
+import { buildWeeklyMatrix } from "@/lib/weekly";
 
 export const metadata: Metadata = { title: "Weekly" };
 
@@ -31,7 +31,7 @@ async function Week({ searchParams }: { searchParams: SearchParams }) {
       currentWeekStart={currentWeekStart}
       today={today}
       matrix={matrix}
-      markdown={weeklyMarkdown(matrix, entries)}
+      entries={entries}
     />
   );
 }
