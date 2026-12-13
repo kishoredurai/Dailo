@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import {
+  addDays,
+  canonicalTimeZone,
+  greetingFor,
+  isDateKey,
+  isoWeekKey,
+  localTimeHHMM,
+  parseIsoWeekKey,
+  relativeDayLabel,
+  startOfIsoWeek,
+  todayKey,
+  weekDays,
+} from "@/lib/dates";
+
+describe("todayKey / localTimeHHMM", () => {
+  // 2026-12-13T20:15:00Z
+  const instant = new Date(Date.UTC(2026, 11, 13, 20, 15));
+
+  it("uses the user's time zone, not the server's", () => {
+    expect(todayKey("Asia/Kolkata", instant)).toBe("2026-12-14");
+    expect(localTimeHHMM("Asia/Kolkata", instant)).toBe("01:45");
+    expect(todayKey("America/Los_Angeles", instant)).toBe("2026-12-13");
+    expect(localTimeHHMM("America/Los_Angeles", instant)).toBe("12:15");
+  });
+
+  it("reports midnight as 00, not 24", () => {
+    expect(localTimeHHMM("UTC", new Date(Date.UTC(2026, 0, 1, 0, 5)))).toBe("00:05");
+  });
+});
+
+describe("date keys", () => {
+  it("validates real calendar dates only", () => {
+    expect(isDateKey("2026-02-28")).toBe(true);
+    expect(isDateKey("2028-02-29")).toBe(true);
+    expect(isDateKey("2026-02-29")).toBe(false);
+    expect(isDateKey("2026-13-01")).toBe(false);
+    expect(isDateKey("2026-1-01")).toBe(false);
+    expect(isDateKey(20260101)).toBe(false);
+  });
+
+  it("adds days across month, year and DST boundaries", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+    expect(addDays("2026-03-08", 1)).toBe("2026-03-09");
+  });
+});
+
+describe("ISO weeks", () => {
+  it("starts weeks on Monday", () => {
+    expect(startOfIsoWeek("2026-12-13")).toBe("2026-12-07");
+    expect(startOfIsoWeek("2026-12-07")).toBe("2026-12-07");
+    expect(weekDays("2026-12-07")).toEqual([
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-13",
+    ]);
+  });
+
+  it.each([
+    ["2026-12-13", "2026-W50"],
+    ["2026-01-01", "2026-W01"],
+    ["2027-01-01", "2026-W53"],
+    ["2024-12-30", "2025-W01"],
+    ["2021-01-03", "2020-W53"],
+  ])("%s is in %s", (day, week) => {
+    expect(isoWeekKey(day)).toBe(week);
+  });
+
+  it("round-trips week keys to their Monday", () => {
+    expect(parseIsoWeekKey("2026-W50")).toBe("2026-12-07");
+    expect(parseIsoWeekKey("2025-W01")).toBe("2024-12-30");
+    expect(parseIsoWeekKey("2026-W53")).toBe("2026-12-28");
+  });
+
+  it("rejects malformed or nonexistent weeks", () => {
+    expect(parseIsoWeekKey("2025-W53")).toBeNull();
+    expect(parseIsoWeekKey("2026-W00")).toBeNull();
+    expect(parseIsoWeekKey("2026-50")).toBeNull();
+  });
+});
+
+describe("canonicalTimeZone", () => {
+  it("maps legacy ICU names to current IANA names", () => {
+    expect(canonicalTimeZone("Asia/Calcutta")).toBe("Asia/Kolkata");
+    expect(canonicalTimeZone("Asia/Kolkata")).toBe("Asia/Kolkata");
+    expect(canonicalTimeZone("Europe/Kiev")).toBe("Europe/Kyiv");
+    expect(canonicalTimeZone("Etc/UTC")).toBe("UTC");
+  });
+
+  it("returns null for unknown zones", () => {
+    expect(canonicalTimeZone("Mars/Olympus")).toBeNull();
+  });
+});
+
+describe("relativeDayLabel", () => {
+  it("names nearby days and formats the rest", () => {
+    expect(relativeDayLabel("2026-12-13", "2026-12-13")).toBe("Today");
+    expect(relativeDayLabel("2026-12-12", "2026-12-13")).toBe("Yesterday");
+    expect(relativeDayLabel("2026-12-14", "2026-12-13")).toBe("Tomorrow");
+    expect(relativeDayLabel("2026-12-07", "2026-12-13")).toBe("Mon, Dec 7");
+  });
+});
+
+describe("greetingFor", () => {
+  it.each([
+    ["03:00", "Working late"],
+    ["09:30", "Good morning"],
+    ["13:00", "Good afternoon"],
+    ["20:30", "Good evening"],
+  ])("%s → %s", (time, greeting) => {
+    expect(greetingFor(time)).toBe(greeting);
+  });
+});

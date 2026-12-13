@@ -6,7 +6,7 @@ RUN      := $(COMPOSE) run --rm app
 RUN_NODB := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down logs ps sh install npm lint typecheck build db-generate db-migrate db-push db-studio db-shell
+.PHONY: help env up down logs ps sh install npm lint typecheck test build db-generate db-migrate db-push db-studio db-shell
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -41,6 +41,9 @@ lint: ## Run ESLint
 
 typecheck: ## Type-check the project
 	$(RUN_NODB) npm run typecheck
+
+test: ## Run unit tests
+	$(RUN_NODB) npm test
 
 build: ## Create a production build (checks Cache Components rules)
 	$(COMPOSE) run --rm --no-deps -e NODE_ENV=production app npm run build

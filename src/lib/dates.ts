@@ -77,7 +77,9 @@ export function localTimeHHMM(timeZone: string, now: Date = new Date()): string 
 }
 
 export function isDateKey(value: unknown): value is string {
-  return typeof value === "string" && DATE_KEY_RE.test(value) && toDateKey(parseDateKey(value)) === value;
+  if (typeof value !== "string" || !DATE_KEY_RE.test(value)) return false;
+  const date = parseDateKey(value);
+  return !Number.isNaN(date.getTime()) && toDateKey(date) === value;
 }
 
 export function parseDateKey(key: string): Date {
@@ -131,6 +133,13 @@ export function parseIsoWeekKey(weekKey: string): string | null {
 
 export function formatDateKey(key: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(parseDateKey(key));
+}
+
+export function relativeDayLabel(key: string, today: string): string {
+  if (key === today) return "Today";
+  if (key === addDays(today, -1)) return "Yesterday";
+  if (key === addDays(today, 1)) return "Tomorrow";
+  return formatDateKey(key, { weekday: "short", month: "short", day: "numeric" });
 }
 
 export function greetingFor(hhmm: string): string {
