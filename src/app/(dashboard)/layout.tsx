@@ -4,6 +4,7 @@ import { Logo } from "@/components/logo";
 import { QuickEntryModal } from "@/components/quick-entry-modal";
 import { QuickEntryProvider } from "@/components/quick-entry-provider";
 import { QuickEntryButton } from "@/components/quick-entry-trigger";
+import { ServiceWorkerBridge } from "@/components/service-worker-bridge";
 import { ThemeToggle } from "@/components/theme";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/user-menu";
@@ -39,6 +40,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <MobileNav />
       </div>
       <QuickEntryModal />
+      <ServiceWorkerBridge />
     </QuickEntryProvider>
   );
 }

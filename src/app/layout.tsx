@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   title: { default: "Dailo", template: "%s · Dailo" },
   description: "Track daily project deliverables, general tasks and weekly rollups.",
   applicationName: "Dailo",
+  manifest: "/manifest.json",
+  appleWebApp: { capable: true, title: "Dailo", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -25,6 +27,8 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
+  // Lets the mobile tab bar extend under the home indicator; it pads itself with safe-area insets.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

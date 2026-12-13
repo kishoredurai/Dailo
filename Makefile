@@ -6,7 +6,7 @@ RUN      := $(COMPOSE) run --rm app
 RUN_NODB := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down logs ps sh install npm lint typecheck test test-integration build db-generate db-migrate db-push db-studio db-shell
+.PHONY: help env up down logs ps sh install npm lint typecheck test test-integration build icons db-generate db-migrate db-push db-studio db-shell
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -50,6 +50,9 @@ test-integration: ## Run database tests against a separate dailo_test database
 
 build: ## Create a production build (checks Cache Components rules)
 	$(COMPOSE) run --rm --no-deps -e NODE_ENV=production app npm run build
+
+icons: ## Regenerate the favicon and PWA icons from the logo
+	$(RUN_NODB) npm run icons
 
 db-generate: ## Generate a SQL migration from src/db/schema.ts
 	$(RUN_NODB) npm run db:generate
