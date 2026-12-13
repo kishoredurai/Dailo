@@ -2,19 +2,10 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { QuickEntryData } from "@/lib/queries/quick-entry";
-import type { QuickEntryProject } from "@/lib/quick-entry";
-import type { TaskStatus } from "@/lib/work-logs";
+import type { DayLog } from "@/lib/work-logs";
 
 /** A just-submitted entry, shown immediately while the server saves it. */
-export type OptimisticLog = {
-  id: string;
-  title: string;
-  notes: string | null;
-  project: QuickEntryProject | null;
-  status: TaskStatus;
-  durationMinutes: number;
-  workDate: string;
-};
+export type OptimisticLog = DayLog;
 
 type OpenOptions = { text?: string; date?: string };
 
@@ -72,6 +63,19 @@ export function QuickEntryProvider({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [openQuickEntry]);
 
+  const setViewedDate = useCallback((date: string | null) => {
+    viewedDateRef.current = date;
+  }, []);
+
+  const registerOptimisticHandler = useCallback((handler: (log: OptimisticLog) => void) => {
+    optimisticHandlerRef.current = handler;
+    return () => {
+      if (optimisticHandlerRef.current === handler) optimisticHandlerRef.current = null;
+    };
+  }, []);
+
+  const emitOptimistic = useCallback((log: OptimisticLog) => optimisticHandlerRef.current?.(log), []);
+
   const value = useMemo<QuickEntryContextValue>(
     () => ({
       open,
@@ -81,18 +85,21 @@ export function QuickEntryProvider({
       initialText,
       initialDate,
       dataPromise,
-      setViewedDate: (date) => {
-        viewedDateRef.current = date;
-      },
-      registerOptimisticHandler: (handler) => {
-        optimisticHandlerRef.current = handler;
-        return () => {
-          if (optimisticHandlerRef.current === handler) optimisticHandlerRef.current = null;
-        };
-      },
-      emitOptimistic: (log) => optimisticHandlerRef.current?.(log),
+      setViewedDate,
+      registerOptimisticHandler,
+      emitOptimistic,
     }),
-    [open, openQuickEntry, session, initialText, initialDate, dataPromise],
+    [
+      open,
+      openQuickEntry,
+      session,
+      initialText,
+      initialDate,
+      dataPromise,
+      setViewedDate,
+      registerOptimisticHandler,
+      emitOptimistic,
+    ],
   );
 
   return <QuickEntryContext value={value}>{children}</QuickEntryContext>;

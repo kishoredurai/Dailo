@@ -88,6 +88,26 @@ describe("createWorkLog", () => {
     expect(await db.select().from(workLogs)).toHaveLength(0);
   });
 
+  it("uses the client's id and treats a retry with the same id as success", async () => {
+    const id = crypto.randomUUID();
+
+    expect(await createWorkLog(entry, id)).toEqual({ ok: true, data: { id } });
+    expect(await createWorkLog(entry, id)).toEqual({ ok: true, data: { id } });
+    expect(await db.select().from(workLogs)).toHaveLength(1);
+  });
+
+  it("refuses a client id that belongs to another user's entry", async () => {
+    const bobsLog = await factories.createWorkLog(bob.id, { title: "Bob's work" });
+
+    expect((await createWorkLog(entry, bobsLog.id)).ok).toBe(false);
+    expect(await findLog(bobsLog.id)).toMatchObject({ userId: bob.id, title: "Bob's work" });
+  });
+
+  it("rejects a malformed client id", async () => {
+    expect((await createWorkLog(entry, "temp-123")).ok).toBe(false);
+    expect(await db.select().from(workLogs)).toHaveLength(0);
+  });
+
   it("stores blank notes as null and trims the rest", async () => {
     const blank = await createWorkLog({ ...entry, notes: "   " });
     const filled = await createWorkLog({ ...entry, notes: "  PR #42  " });

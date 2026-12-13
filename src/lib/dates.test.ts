@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   canonicalTimeZone,
+  dayDistanceLabel,
+  daysBetween,
   greetingFor,
   isDateKey,
   isoWeekKey,
@@ -94,6 +96,23 @@ describe("canonicalTimeZone", () => {
 
   it("returns null for unknown zones", () => {
     expect(canonicalTimeZone("Mars/Olympus")).toBeNull();
+  });
+});
+
+describe("daysBetween / dayDistanceLabel", () => {
+  it("counts whole days across month and year boundaries", () => {
+    expect(daysBetween("2026-12-13", "2026-12-13")).toBe(0);
+    expect(daysBetween("2026-12-13", "2026-12-10")).toBe(-3);
+    expect(daysBetween("2026-12-30", "2027-01-02")).toBe(3);
+    expect(daysBetween("2028-02-28", "2028-03-01")).toBe(2);
+  });
+
+  it("describes the distance from today", () => {
+    expect(dayDistanceLabel("2026-12-13", "2026-12-13")).toBe("Today");
+    expect(dayDistanceLabel("2026-12-12", "2026-12-13")).toBe("Yesterday");
+    expect(dayDistanceLabel("2026-12-14", "2026-12-13")).toBe("Tomorrow");
+    expect(dayDistanceLabel("2026-12-09", "2026-12-13")).toBe("4 days ago");
+    expect(dayDistanceLabel("2026-12-20", "2026-12-13")).toBe("In 7 days");
   });
 });
 

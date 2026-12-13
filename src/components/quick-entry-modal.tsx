@@ -1,32 +1,24 @@
 "use client";
 
-import {
-  CalendarIcon,
-  CheckCircle2Icon,
-  CircleDashedIcon,
-  CircleIcon,
-  ClockIcon,
-  InboxIcon,
-  NotebookPenIcon,
-  SparklesIcon,
-} from "lucide-react";
+import { ClockIcon, InboxIcon, NotebookPenIcon, SparklesIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { startTransition, Suspense, use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useQuickEntry } from "@/components/quick-entry-provider";
+import { DatePicker } from "@/components/date-picker";
+import { type OptimisticLog, useQuickEntry } from "@/components/quick-entry-provider";
+import { STATUS_ICONS } from "@/components/status-icon";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Kbd } from "@/components/ui/kbd";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { createWorkLog, deleteWorkLog } from "@/lib/actions/work-logs";
-import { addDays, relativeDayLabel, todayKey } from "@/lib/dates";
+import { relativeDayLabel, todayKey } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
+import { randomId } from "@/lib/ids";
 import { projectSlug } from "@/lib/projects";
 import {
   parseDuration,
@@ -43,16 +35,7 @@ import { STATUS_LABELS, type TaskStatus, type WorkLogInput } from "@/lib/work-lo
 const DURATION_PRESETS = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h", "4h"];
 const MOBILE_DURATIONS = ["15m", "30m", "1h", "2h", "4h"];
 
-const STATUS_ICONS: Record<TaskStatus, typeof CircleIcon> = {
-  TODO: CircleIcon,
-  IN_PROGRESS: CircleDashedIcon,
-  DONE: CheckCircle2Icon,
-};
-
 type Suggestion = { key: string; value: string; label: string; hint: string; color?: string };
-
-/** Not crypto.randomUUID(): that needs a secure context, and phones on a LAN dev server don't have one. */
-const tempId = () => `temp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 export function QuickEntryModal() {
   const { open, setOpen, session } = useQuickEntry();
@@ -225,7 +208,15 @@ function QuickEntryForm({
       durationMinutes: parsed.durationMinutes ?? 0,
       workDate: date,
     };
-    const draft = { ...input, id: tempId(), notes: input.notes ?? null, project: parsed.project };
+    const draft: OptimisticLog = {
+      id: randomId(),
+      title: parsed.title,
+      notes: input.notes ?? null,
+      status,
+      durationMinutes: input.durationMinutes,
+      workDate: date,
+      project: parsed.project,
+    };
     const originalText = text;
     const summary = [
       parsed.project?.name ?? "General",
@@ -237,7 +228,7 @@ function QuickEntryForm({
 
     startTransition(async () => {
       emitOptimistic(draft);
-      const result = await createWorkLog(input).catch(() => null);
+      const result = await createWorkLog(input, draft.id).catch(() => null);
       if (!result?.ok) {
         toast.error(result?.error ?? "Couldn't save your entry.", {
           action: { label: "Edit", onClick: () => openQuickEntry({ text: originalText, date }) },
@@ -485,51 +476,5 @@ function QuickEntryForm({
         )}
       </div>
     </form>
-  );
-}
-
-function keyToLocalDate(key: string) {
-  const [year, month, day] = key.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-function localDateToKey(date: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function DatePicker({ value, today, onChange }: { value: string; today: string; onChange: (date: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const pick = (date: string) => {
-    onChange(date);
-    setOpen(false);
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-xs">
-          <CalendarIcon />
-          {relativeDayLabel(value, today)}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto p-0">
-        <div className="flex gap-1 border-b p-2">
-          <Button type="button" variant="outline" size="xs" onClick={() => pick(today)}>
-            Today
-          </Button>
-          <Button type="button" variant="outline" size="xs" onClick={() => pick(addDays(today, -1))}>
-            Yesterday
-          </Button>
-        </div>
-        <Calendar
-          mode="single"
-          selected={keyToLocalDate(value)}
-          defaultMonth={keyToLocalDate(value)}
-          onSelect={(date) => date && pick(localDateToKey(date))}
-          weekStartsOn={1}
-        />
-      </PopoverContent>
-    </Popover>
   );
 }

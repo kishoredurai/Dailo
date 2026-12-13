@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { formatDuration } from "@/lib/duration";
+import { randomId } from "@/lib/ids";
 import { projectInputSchema, projectSlug } from "@/lib/projects";
 import { safeRedirectPath } from "@/lib/redirects";
 
@@ -53,5 +55,25 @@ describe("formatDuration", () => {
     [1440, "24h"],
   ])("%i → %s", (minutes, text) => {
     expect(formatDuration(minutes)).toBe(text);
+  });
+});
+
+describe("randomId", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns a v4 UUID", () => {
+    expect(z.uuidv4().safeParse(randomId()).success).toBe(true);
+  });
+
+  it("falls back to getRandomValues outside secure contexts", () => {
+    const { getRandomValues } = globalThis.crypto;
+    vi.stubGlobal("crypto", { getRandomValues: getRandomValues.bind(globalThis.crypto) });
+
+    const ids = new Set(Array.from({ length: 50 }, () => randomId()));
+
+    expect(ids.size).toBe(50);
+    for (const id of ids) expect(z.uuidv4().safeParse(id).success).toBe(true);
   });
 });

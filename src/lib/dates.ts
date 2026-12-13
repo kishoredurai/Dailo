@@ -135,6 +135,19 @@ export function formatDateKey(key: string, options: Intl.DateTimeFormatOptions):
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(parseDateKey(key));
 }
 
+/** Whole days from `from` to `to` (negative when `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((parseDateKey(to).getTime() - parseDateKey(from).getTime()) / DAY_MS);
+}
+
+export function dayDistanceLabel(key: string, today: string): string {
+  const days = daysBetween(today, key);
+  if (days === 0) return "Today";
+  if (days === -1) return "Yesterday";
+  if (days === 1) return "Tomorrow";
+  return days < 0 ? `${-days} days ago` : `In ${days} days`;
+}
+
 export function relativeDayLabel(key: string, today: string): string {
   if (key === today) return "Today";
   if (key === addDays(today, -1)) return "Yesterday";

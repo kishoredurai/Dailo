@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
+import { isUniqueViolation } from "@/db/errors";
 import { projects, workLogs } from "@/db/schema";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
 import { requireUser } from "@/lib/session";
@@ -27,18 +28,32 @@ function toRow(data: z.output<typeof workLogInputSchema>) {
   return { ...data, category: data.projectId ? ("PROJECT" as const) : ("GENERAL" as const) };
 }
 
-export async function createWorkLog(input: WorkLogInput): Promise<ActionResult<{ id: string }>> {
+/**
+ * `clientId` lets the browser render the entry under its final id before the server
+ * answers. Retrying with an id the user already owns is a no-op success.
+ */
+export async function createWorkLog(input: WorkLogInput, clientId?: string): Promise<ActionResult<{ id: string }>> {
   const user = await requireUser();
+  if (clientId !== undefined && !idSchema.safeParse(clientId).success) return fail(INVALID);
   const parsed = workLogInputSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? INVALID, z.flattenError(parsed.error).fieldErrors);
   if (!(await ownsProject(user.id, parsed.data.projectId))) return fail("That project isn't available.");
 
-  const [row] = await db
-    .insert(workLogs)
-    .values({ userId: user.id, ...toRow(parsed.data) })
-    .returning({ id: workLogs.id });
-  refresh();
-  return ok({ id: row.id });
+  try {
+    const [row] = await db
+      .insert(workLogs)
+      .values({ id: clientId, userId: user.id, ...toRow(parsed.data) })
+      .returning({ id: workLogs.id });
+    refresh();
+    return ok({ id: row.id });
+  } catch (error) {
+    if (!clientId || !isUniqueViolation(error)) throw error;
+    const [existing] = await db
+      .select({ id: workLogs.id })
+      .from(workLogs)
+      .where(and(eq(workLogs.id, clientId), eq(workLogs.userId, user.id)));
+    return existing ? ok({ id: existing.id }) : fail(INVALID);
+  }
 }
 
 export async function updateWorkLog(id: string, input: WorkLogInput): Promise<ActionResult> {
