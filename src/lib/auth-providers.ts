@@ -1,5 +1,9 @@
 export type SocialProvider = "github" | "google";
 
+export const SOCIAL_PROVIDER_LABELS: Record<SocialProvider, string> = { github: "GitHub", google: "Google" };
+
+export const isSocialProvider = (id: string): id is SocialProvider => Object.hasOwn(SOCIAL_PROVIDER_LABELS, id);
+
 /** Providers whose OAuth credentials are configured. Call at request time, not build time. */
 export function getEnabledSocialProviders(): SocialProvider[] {
   const providers: SocialProvider[] = [];

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
 import { canonicalTimeZone, DEFAULT_TIMEZONE } from "@/lib/dates";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/passwords";
 import { welcomePath } from "@/lib/redirects";
 
 const subscribeNoop = () => () => {};
@@ -62,8 +63,15 @@ export function RegisterForm() {
         </Field>
         <Field className="animate-enter [--stagger:5]">
           <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
-          <PasswordInput id={`${id}-password`} name="password" autoComplete="new-password" minLength={8} required />
-          <FieldDescription>At least 8 characters.</FieldDescription>
+          <PasswordInput
+            id={`${id}-password`}
+            name="password"
+            autoComplete="new-password"
+            minLength={MIN_PASSWORD_LENGTH}
+            maxLength={MAX_PASSWORD_LENGTH}
+            required
+          />
+          <FieldDescription>At least {MIN_PASSWORD_LENGTH} characters.</FieldDescription>
         </Field>
         {timeZone && (
           <p className="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground motion-safe:animate-in fade-in">

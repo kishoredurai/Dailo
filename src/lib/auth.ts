@@ -7,6 +7,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { getEnabledSocialProviders } from "@/lib/auth-providers";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/dates";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/passwords";
 
 function createAuth() {
   const enabled = getEnabledSocialProviders();
@@ -18,7 +19,8 @@ function createAuth() {
     database: drizzleAdapter(db, { provider: "pg", schema, usePlural: true }),
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 8,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      maxPasswordLength: MAX_PASSWORD_LENGTH,
     },
     socialProviders: {
       ...(enabled.includes("github") && {

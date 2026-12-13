@@ -13,6 +13,7 @@ A daily work log for people who juggle several projects. Type what you did, see 
 - **Projects**: colors and archiving. Deleting a project keeps its entries as general work.
 - **Reminders**: a daily push notification, Telegram message or Slack/Discord/webhook post, sent only on days you haven't logged anything.
 - **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket or Google Cloud Storage, plus a JSON download and restore.
+- **Accounts**: sign in with email and password, GitHub or Google. Change your password in Settings, optionally signing out your other devices, or add one to an account that started with GitHub or Google.
 - **Installable** as an app on phones and desktops (PWA).
 
 Built with Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, Motion, Drizzle ORM on PostgreSQL 17 and Better Auth.

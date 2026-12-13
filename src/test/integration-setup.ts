@@ -9,12 +9,21 @@ process.env.ENCRYPTION_SECRET ||= "0123456789abcdef".repeat(4);
 process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||= "test-vapid-public-key";
 process.env.VAPID_PRIVATE_KEY ||= "test-vapid-private-key";
 process.env.VAPID_SUBJECT ||= "mailto:test@example.test";
+process.env.AUTH_SECRET ||= "test-auth-secret-".repeat(2);
+process.env.APP_URL ||= "http://localhost:3000";
 const { db } = await import("@/db");
 
 // The real module reads Better Auth cookies from the request; tests pick the user directly.
 vi.mock("@/lib/session", async () => {
   const { currentTestUser, testSession } = await import("@/test/session");
   return { requireUser: async () => currentTestUser(), getSession: async () => testSession() };
+});
+
+// Code that hands the request's headers to auth.api gets a real session cookie from signInWithSession().
+// Cookies that Better Auth sets on the response are dropped.
+vi.mock("next/headers", async () => {
+  const { testRequestHeaders } = await import("@/test/session");
+  return { headers: async () => testRequestHeaders(), cookies: async () => ({ set: () => {} }) };
 });
 
 // refresh() only works inside a real Server Action request.

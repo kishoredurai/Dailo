@@ -7,13 +7,10 @@ import { Button } from "@/components/ui/button";
 import { FieldSeparator } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
-import type { SocialProvider } from "@/lib/auth-providers";
+import { SOCIAL_PROVIDER_LABELS, type SocialProvider } from "@/lib/auth-providers";
 import { welcomePath } from "@/lib/redirects";
 
-const PROVIDERS: Record<SocialProvider, { label: string; Icon: typeof GitHubIcon }> = {
-  github: { label: "GitHub", Icon: GitHubIcon },
-  google: { label: "Google", Icon: GoogleIcon },
-};
+const ICONS: Record<SocialProvider, typeof GitHubIcon> = { github: GitHubIcon, google: GoogleIcon };
 
 export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
   const [pending, setPending] = useState<SocialProvider | null>(null);
@@ -26,7 +23,7 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
       errorCallbackURL: "/login?error=oauth",
     });
     if (error) {
-      toast.error(error.message ?? `Could not continue with ${PROVIDERS[provider].label}.`);
+      toast.error(error.message ?? `Could not continue with ${SOCIAL_PROVIDER_LABELS[provider]}.`);
       setPending(null);
     }
   }
@@ -36,11 +33,11 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
       <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">or continue with</FieldSeparator>
       <div className="grid auto-cols-fr grid-flow-col gap-2">
         {providers.map((provider) => {
-          const { label, Icon } = PROVIDERS[provider];
+          const Icon = ICONS[provider];
           return (
             <Button key={provider} variant="outline" disabled={pending !== null} onClick={() => signIn(provider)}>
               {pending === provider ? <Spinner /> : <Icon />}
-              {label}
+              {SOCIAL_PROVIDER_LABELS[provider]}
             </Button>
           );
         })}
