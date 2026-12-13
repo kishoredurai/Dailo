@@ -35,7 +35,7 @@ beforeEach(() => {
 describe("runBackup", () => {
   it("uploads the user's data dated in their time zone and records the success", async () => {
     const user = await factories.createUser();
-    await factories.createWorkLog(user.id, { title: "Shipped backups", workDate: "2026-12-14" });
+    await factories.createWorkLog(user.id, { content: "Shipped backups", workDate: "2026-12-14" });
     await saveDestination(user.id);
     // 01:30 on Dec 14 in Kolkata.
     const now = new Date("2026-12-13T20:00:00Z");
@@ -45,7 +45,7 @@ describe("runBackup", () => {
     const [config, bundle] = vi.mocked(uploadToGitHub).mock.calls[0];
     expect(config).toEqual(GITHUB);
     expect(bundle.date).toBe("2026-12-14");
-    expect(JSON.parse(bundle.json).entries).toEqual([expect.objectContaining({ title: "Shipped backups" })]);
+    expect(JSON.parse(bundle.json).entries).toEqual([expect.objectContaining({ content: "Shipped backups" })]);
     expect(bundle.reports.map((report) => report.weekKey)).toEqual(["2026-W50", "2026-W51"]);
     expect(await backupStatus(user.id)).toEqual({ lastBackupAt: now, lastBackupError: null });
   });

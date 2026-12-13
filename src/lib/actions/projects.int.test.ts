@@ -139,7 +139,32 @@ describe("deleteProject", () => {
 
     expect(await findProject(project.id)).toBeUndefined();
     const [row] = await db.select().from(workLogs).where(eq(workLogs.id, log.id));
-    expect(row).toMatchObject({ projectId: null, category: "GENERAL", title: log.title });
+    expect(row).toMatchObject({ projectId: null, category: "GENERAL", content: log.content });
+  });
+
+  it("folds the project's entry into the general entry on days that already have one", async () => {
+    const project = await factories.createProject(alice.id);
+    const general = await factories.createWorkLog(alice.id, { workDate: "2026-12-11", content: "Standup", durationMinutes: 15 });
+    const sameDay = await factories.createWorkLog(alice.id, {
+      projectId: project.id,
+      workDate: "2026-12-11",
+      content: "- Shipped the portal",
+      durationMinutes: 120,
+    });
+    const otherDay = await factories.createWorkLog(alice.id, { projectId: project.id, workDate: "2026-12-12" });
+    const bobsGeneral = await factories.createWorkLog(bob.id, { workDate: "2026-12-11", content: "Bob's day" });
+
+    expect((await deleteProject(project.id)).ok).toBe(true);
+
+    const rows = await db.select().from(workLogs);
+    expect(rows).toHaveLength(3);
+    expect(rows.find((row) => row.id === general.id)).toMatchObject({
+      content: "Standup\n\n- Shipped the portal",
+      durationMinutes: 135,
+    });
+    expect(rows.find((row) => row.id === sameDay.id)).toBeUndefined();
+    expect(rows.find((row) => row.id === otherDay.id)).toMatchObject({ projectId: null, category: "GENERAL" });
+    expect(rows.find((row) => row.id === bobsGeneral.id)).toMatchObject({ content: "Bob's day" });
   });
 
   it("cannot delete another user's project", async () => {

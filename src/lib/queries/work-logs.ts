@@ -7,13 +7,12 @@ import type { DayLog } from "@/lib/work-logs";
 
 export type DayTotal = { workDate: string; loggedMinutes: number; count: number };
 
-/** Entries dated within [from, to], by day and then in the order they were added. */
+/** Entries dated within [from, to], by day and then in the order they were started. */
 export async function listLogsInRange(userId: string, from: string, to: string): Promise<DayLog[]> {
   const rows = await db
     .select({
       id: workLogs.id,
-      title: workLogs.title,
-      notes: workLogs.notes,
+      content: workLogs.content,
       durationMinutes: workLogs.durationMinutes,
       workDate: workLogs.workDate,
       projectId: projects.id,

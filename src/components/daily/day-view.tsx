@@ -1,40 +1,38 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InboxIcon, PlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, PlusIcon } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useEffect, useOptimistic, useRef, useState } from "react";
+import { EntryCard, type ViewLog } from "@/components/daily/entry-card";
 import { WeekStrip } from "@/components/daily/week-strip";
-import { WorkLogEditDialog } from "@/components/daily/work-log-edit-dialog";
-import { type ViewLog, WorkLogItem } from "@/components/daily/work-log-item";
+import { deleteEntry } from "@/components/entries/entry-actions";
 import { easeOutExpo } from "@/components/motion/fade-in";
-import { useQuickEntry } from "@/components/quick-entry-provider";
-import { Badge } from "@/components/ui/badge";
+import { type EntryChange, useQuickEntry } from "@/components/quick-entry-provider";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useArrowNavigation } from "@/hooks/use-arrow-navigation";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { createWorkLog, deleteWorkLog } from "@/lib/actions/work-logs";
 import { addDays, formatDateKey, relativeDayLabel } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { isPlainClick } from "@/lib/events";
 import type { DayTotal } from "@/lib/queries/work-logs";
 import { dayHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { type DayLog, type DaySummary, groupDayLogs, summarizeLogs } from "@/lib/work-logs";
+import { type DayLog, type DaySummary, sortDayLogs, summarizeLogs } from "@/lib/work-logs";
 
-type Change = { type: "add"; log: ViewLog } | { type: "remove"; id: string };
-
-function applyChange(logs: ViewLog[], change: Change): ViewLog[] {
-  switch (change.type) {
-    case "add":
-      // Once the server list includes the entry, the optimistic copy must not duplicate it.
-      return logs.some((log) => log.id === change.log.id) ? logs : [...logs, change.log];
-    case "remove":
-      return logs.filter((log) => log.id !== change.id);
-  }
+/** Applies changes to the day's list; an entry saved to another day leaves it. */
+function applyChanges(logs: ViewLog[], { date, changes }: { date: string; changes: EntryChange[] }): ViewLog[] {
+  return changes.reduce((current, change) => {
+    if (change.type === "remove") return current.filter((log) => log.id !== change.id);
+    const { entry } = change;
+    if (entry.workDate !== date) return current.filter((log) => log.id !== entry.id);
+    const next: ViewLog = { ...entry, pending: true };
+    return current.some((log) => log.id === entry.id)
+      ? current.map((log) => (log.id === entry.id ? next : log))
+      : [...current, next];
+  }, logs);
 }
 
 type DayViewProps = {
@@ -47,11 +45,9 @@ type DayViewProps = {
 
 export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProps) {
   const router = useRouter();
-  const { openQuickEntry, setViewedDate, registerOptimisticHandler } = useQuickEntry();
+  const { openQuickEntry, openEntryEditor, setViewedDate, registerOptimisticHandler } = useQuickEntry();
   const swipeEnabled = useMediaQuery("(pointer: coarse)");
-  const [optimisticLogs, applyOptimistic] = useOptimistic<ViewLog[], Change>(logs, applyChange);
-  const [editing, setEditing] = useState<DayLog | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
+  const [optimisticLogs, applyOptimistic] = useOptimistic(logs, applyChanges);
 
   // The strip and arrows follow the day being navigated to before the server responds.
   const [targetDate, setTargetDate] = useState(date);
@@ -71,11 +67,10 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
     return () => setViewedDate(null);
   }, [date, setViewedDate]);
 
+  const apply = (changes: EntryChange[]) => applyOptimistic({ date: dateRef.current, changes });
+
   useEffect(
-    () =>
-      registerOptimisticHandler((log) => {
-        if (log.workDate === dateRef.current) applyOptimistic({ type: "add", log: { ...log, pending: true } });
-      }),
+    () => registerOptimisticHandler((changes) => applyOptimistic({ date: dateRef.current, changes })),
     [registerOptimisticHandler, applyOptimistic],
   );
 
@@ -95,35 +90,8 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
     today: () => navigate(today),
   });
 
-  function restore(log: ViewLog) {
-    startTransition(async () => {
-      if (log.workDate === dateRef.current) applyOptimistic({ type: "add", log: { ...log, pending: true } });
-      const input = {
-        title: log.title,
-        notes: log.notes,
-        projectId: log.project?.id ?? null,
-        durationMinutes: log.durationMinutes,
-        workDate: log.workDate,
-      };
-      const result = await createWorkLog(input, log.id).catch(() => null);
-      if (!result?.ok) toast.error(result?.error ?? "Couldn't restore that entry.");
-    });
-  }
-
-  function remove(log: ViewLog) {
-    startTransition(async () => {
-      applyOptimistic({ type: "remove", id: log.id });
-      const result = await deleteWorkLog(log.id).catch(() => null);
-      if (!result?.ok) {
-        toast.error(result?.error ?? "Couldn't delete that entry. Please try again.");
-        return;
-      }
-      toast(`Deleted “${log.title}”`, { action: { label: "Undo", onClick: () => restore(log) } });
-    });
-  }
-
   const summary = summarizeLogs(optimisticLogs);
-  const groups = groupDayLogs(optimisticLogs);
+  const entries = sortDayLogs(optimisticLogs);
   const loggedByDay = new Map(weekTotals.map((total) => [total.workDate, total.loggedMinutes]));
   loggedByDay.set(date, summary.loggedMinutes);
   const dayName = date === today ? "today" : relativeDayLabel(date, today);
@@ -189,8 +157,11 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
                   {date === today ? "Nothing logged yet today" : `Nothing logged for ${formatDateKey(date, { weekday: "long" })}`}
                 </EmptyTitle>
                 <EmptyDescription>
-                  Write what you worked on, tag it with <code className="font-mono text-foreground">@project</code> and{" "}
-                  <code className="font-mono text-foreground">#1h</code>, and press Enter.
+                  Write what you worked on as lines, bullets or numbered points. Tag it with{" "}
+                  <code className="font-mono text-foreground">@project</code> and{" "}
+                  <code className="font-mono text-foreground">#1h</code>, and mark lines with{" "}
+                  <code className="font-mono text-foreground">#blocker</code> or{" "}
+                  <code className="font-mono text-foreground">#note</code>.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
@@ -205,55 +176,20 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
               <DaySummaryCard summary={summary} />
 
               <LayoutGroup>
-                <div className="relative flex flex-col gap-5">
+                <ul className="relative flex flex-col gap-3">
                   <AnimatePresence initial={false} mode="popLayout">
-                    {groups.map((group) => (
-                      <motion.section
-                        key={group.key}
-                        layout="position"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        aria-label={group.project?.name ?? "General"}
-                      >
-                        <header className="mb-2 flex items-center gap-2 px-1">
-                          {group.project ? (
-                            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: group.project.colorHex }} />
-                          ) : (
-                            <InboxIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                          )}
-                          <h2 className="truncate text-sm font-semibold">{group.project?.name ?? "General"}</h2>
-                          {group.project?.isArchived && (
-                            <Badge variant="outline" className="text-[10px]">
-                              Archived
-                            </Badge>
-                          )}
-                          {group.loggedMinutes > 0 && (
-                            <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                              {formatDuration(group.loggedMinutes)}
-                            </span>
-                          )}
-                        </header>
-                        <ul className="relative flex flex-col gap-1.5">
-                          <AnimatePresence initial={false} mode="popLayout">
-                            {group.logs.map((log) => (
-                              <WorkLogItem
-                                key={log.id}
-                                log={log}
-                              swipeEnabled={swipeEnabled}
-                              onEdit={() => {
-                                  setEditing(log);
-                                  setEditOpen(true);
-                                }}
-                                onDelete={() => remove(log)}
-                              />
-                            ))}
-                          </AnimatePresence>
-                        </ul>
-                      </motion.section>
+                    {entries.map((entry) => (
+                      <EntryCard
+                        key={entry.id}
+                        entry={entry}
+                        swipeEnabled={swipeEnabled}
+                        onEdit={() => openEntryEditor(entry)}
+                        onAddMore={() => openQuickEntry({ date, projectId: entry.project?.id ?? null })}
+                        onDelete={() => deleteEntry(entry, apply)}
+                      />
                     ))}
                   </AnimatePresence>
-                </div>
+                </ul>
               </LayoutGroup>
 
               <motion.div layout="position" className="flex flex-col items-center gap-3">
@@ -273,8 +209,6 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
           )}
         </motion.div>
       </div>
-
-      <WorkLogEditDialog open={editOpen} onOpenChange={setEditOpen} log={editing} today={today} />
     </div>
   );
 }
@@ -309,17 +243,21 @@ function DaySummaryCard({ summary }: { summary: DaySummary }) {
       <dl className="grid grid-cols-3 gap-3">
         <SummaryStat label="Logged" value={formatDuration(summary.loggedMinutes)} />
         <SummaryStat label="Entries" value={String(summary.entryCount)} />
-        <SummaryStat label="Projects" value={String(summary.projectCount)} />
+        <SummaryStat
+          label="Blockers"
+          value={String(summary.blockerCount)}
+          className={summary.blockerCount > 0 ? "text-destructive" : "text-muted-foreground"}
+        />
       </dl>
     </section>
   );
 }
 
-function SummaryStat({ label, value }: { label: string; value: string }) {
+function SummaryStat({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums">{value}</dd>
+      <dd className={cn("mt-0.5 truncate text-lg font-semibold tabular-nums", className)}>{value}</dd>
     </div>
   );
 }

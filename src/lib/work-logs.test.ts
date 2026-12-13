@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type DayLog, groupDayLogs, summarizeLogs, workLogInputSchema } from "@/lib/work-logs";
+import { ENTRY_CONTENT_MAX } from "@/lib/entry-content";
+import { type DayLog, entryAdditionSchema, entryInputSchema, sortDayLogs, summarizeLogs } from "@/lib/work-logs";
 
 const portal = { id: "p1", name: "Client Portal", colorHex: "#8b5cf6" };
 const tools = { id: "p2", name: "internal tools", colorHex: "#10b981" };
@@ -9,8 +10,7 @@ function log(overrides: Partial<DayLog> = {}): DayLog {
   sequence += 1;
   return {
     id: `log-${sequence}`,
-    title: `Entry ${sequence}`,
-    notes: null,
+    content: `Entry ${sequence}`,
     durationMinutes: 30,
     workDate: "2026-12-13",
     project: null,
@@ -19,66 +19,57 @@ function log(overrides: Partial<DayLog> = {}): DayLog {
 }
 
 describe("summarizeLogs", () => {
-  it("adds up every entry and counts the projects worked on", () => {
+  it("adds up the time and counts entries and blocker lines", () => {
     const summary = summarizeLogs([
-      log({ project: portal, durationMinutes: 90 }),
-      log({ project: portal, durationMinutes: 45 }),
-      log({ project: tools, durationMinutes: 60 }),
+      log({ project: portal, durationMinutes: 90, content: "- shipped\n- #blocker waiting on keys" }),
+      log({ project: tools, durationMinutes: 60, content: "#blocker CI is red\n\n#note retry later" }),
       log({ durationMinutes: 15 }),
     ]);
 
-    expect(summary).toEqual({ loggedMinutes: 210, entryCount: 4, projectCount: 2 });
+    expect(summary).toEqual({ loggedMinutes: 165, entryCount: 3, blockerCount: 2 });
   });
 
   it("handles an empty day", () => {
-    expect(summarizeLogs([])).toEqual({ loggedMinutes: 0, entryCount: 0, projectCount: 0 });
+    expect(summarizeLogs([])).toEqual({ loggedMinutes: 0, entryCount: 0, blockerCount: 0 });
   });
 });
 
-describe("groupDayLogs", () => {
-  it("groups by project, sorted by name, with general work last", () => {
-    const standup = log({ title: "Standup" });
-    const fix = log({ project: tools, title: "Fix CI" });
-    const review = log({ project: portal, title: "Review PR", durationMinutes: 60 });
-    const plan = log({ project: portal, title: "Plan sprint", durationMinutes: 120 });
+describe("sortDayLogs", () => {
+  it("orders entries by project name, with general work last", () => {
+    const general = log();
+    const fix = log({ project: tools });
+    const review = log({ project: portal });
 
-    const groups = groupDayLogs([standup, fix, review, plan]);
-
-    expect(groups.map((group) => group.project?.name ?? "General")).toEqual([
+    expect(sortDayLogs([general, fix, review]).map((entry) => entry.project?.name ?? "General")).toEqual([
       "Client Portal",
       "internal tools",
       "General",
     ]);
-    expect(groups[0].logs.map((entry) => entry.title)).toEqual(["Review PR", "Plan sprint"]);
-    expect(groups[0].loggedMinutes).toBe(180);
-    expect(groups[2]).toMatchObject({ key: "general", project: null });
-  });
-
-  it("returns no groups for an empty day", () => {
-    expect(groupDayLogs([])).toEqual([]);
   });
 });
 
-describe("workLogInputSchema", () => {
+describe("entry schemas", () => {
   const valid = {
-    title: " Ship it ",
-    notes: "",
+    content: "\n\n- Ship it  \n- Review\n\n",
     projectId: null,
     durationMinutes: 0,
     workDate: "2026-12-13",
   } as const;
 
-  it("trims the title and turns empty notes into null", () => {
-    expect(workLogInputSchema.parse(valid)).toMatchObject({ title: "Ship it", notes: null });
+  it("normalises the Markdown", () => {
+    expect(entryInputSchema.parse(valid).content).toBe("- Ship it  \n- Review");
   });
 
-  it("rejects dates outside the supported range and fractional minutes", () => {
-    expect(workLogInputSchema.safeParse({ ...valid, workDate: "1999-12-31" }).success).toBe(false);
-    expect(workLogInputSchema.safeParse({ ...valid, durationMinutes: 1.5 }).success).toBe(false);
-    expect(workLogInputSchema.safeParse({ ...valid, projectId: "not-a-uuid" }).success).toBe(false);
+  it("requires text for a whole entry but not for an addition", () => {
+    expect(entryInputSchema.safeParse({ ...valid, content: "  \n " }).success).toBe(false);
+    expect(entryAdditionSchema.parse({ ...valid, content: "  \n ", durationMinutes: 30 }).content).toBe("");
   });
 
-  it("ignores the status field older clients and backups still send", () => {
-    expect(workLogInputSchema.parse({ ...valid, status: "TODO" })).not.toHaveProperty("status");
+  it("rejects overlong entries, dates outside the supported range and fractional minutes", () => {
+    expect(entryInputSchema.safeParse({ ...valid, content: "x".repeat(ENTRY_CONTENT_MAX + 1) }).success).toBe(false);
+    expect(entryInputSchema.safeParse({ ...valid, workDate: "1999-12-31" }).success).toBe(false);
+    expect(entryInputSchema.safeParse({ ...valid, durationMinutes: 1.5 }).success).toBe(false);
+    expect(entryInputSchema.safeParse({ ...valid, durationMinutes: 1441 }).success).toBe(false);
+    expect(entryInputSchema.safeParse({ ...valid, projectId: "not-a-uuid" }).success).toBe(false);
   });
 });

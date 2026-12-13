@@ -443,18 +443,23 @@ function DestinationForm({
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function restoreMessage({ projectsAdded, entriesAdded, entriesSkipped }: RestoreSummary): string {
-  if (projectsAdded === 0 && entriesAdded === 0) return "Everything in that backup is already here.";
+function restoreMessage({ projectsAdded, entriesAdded, entriesMerged, entriesSkipped }: RestoreSummary): string {
+  if (projectsAdded === 0 && entriesAdded === 0 && entriesMerged === 0) return "Everything in that backup is already here.";
   const added = [
     entriesAdded ? plural(entriesAdded, "entry", "entries") : null,
     projectsAdded ? plural(projectsAdded, "project", "projects") : null,
   ]
     .filter(Boolean)
     .join(" and ");
-  const skipped = entriesSkipped
-    ? ` ${plural(entriesSkipped, "entry was", "entries were")} already here.`
-    : "";
-  return `Restored ${added}.${skipped}`;
+  return [
+    added ? `Restored ${added}.` : null,
+    entriesMerged
+      ? `${plural(entriesMerged, "entry was", "entries were")} added to the one you already had for that project and day.`
+      : null,
+    entriesSkipped ? `${plural(entriesSkipped, "entry was", "entries were")} already here.` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function LocalCopy() {

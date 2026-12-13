@@ -2,11 +2,13 @@
 
 A daily work log for people who juggle several projects. Type what you did, see where the week went, get a nudge when you forget, and keep a copy of everything in storage you own.
 
-- **Today**: log work in one line, grouped by project, and swipe an entry left to delete it on a phone.
+- **Today**: one entry per project per day, written like a note in paragraphs or bulleted and numbered lists. Swipe an entry left to delete it on a phone.
 - **Quick entry** (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>, or the + button on phones): `Fix invoice export @client-portal #1h30m`
   - `@project` picks a project by name; a unique prefix like `@client` is enough.
-  - `#duration` logs time: `45m`, `1h`, `1.5h`, `1h30m`, `1:30`. A unit is required, so `#123` stays in the title.
-- **Weekly**: a project-by-day matrix with totals, copied or downloaded as Markdown.
+  - `#duration` adds time: `45m`, `1h`, `1.5h`, `1h30m`, `1:30`. A unit is required, so `#123` stays in the text.
+  - `#blocker` or `#note` anywhere in a line highlights that line. The toolbar has buttons for both, plus lists, bold and italic; typing `- ` or `1. ` starts a list.
+  - Logging to a project that already has an entry that day adds to that entry.
+- **Weekly**: a project-by-day matrix with totals, copied or downloaded as Markdown with the week's blockers and notes listed first.
 - **Projects**: colors and archiving. Deleting a project keeps its entries as general work.
 - **Reminders**: a daily push notification, Telegram message or Slack/Discord/webhook post, sent only on days you haven't logged anything.
 - **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket or Google Cloud Storage, plus a JSON download and restore.
@@ -88,7 +90,7 @@ In Settings → Backups, each person connects one destination. Saving checks the
 
 GitHub only gets a commit when a file actually changed. Settings shows when the last backup succeeded, or why it failed.
 
-**Restore** (Settings → Backups → A copy on this device) accepts a JSON backup or a `.json.gz` file from S3, up to 8 MB. Restoring only adds what's missing: projects are matched by name, entries that already exist are skipped, and nothing is overwritten or deleted. The **Download** button next to it saves the same JSON.
+**Restore** (Settings → Backups → A copy on this device) accepts a JSON backup or a `.json.gz` file from S3, up to 8 MB. Restoring only adds what's missing: projects are matched by name and entries that already exist are skipped. An entry for a project and day you already have is appended to that entry unless its text is already there. Nothing is overwritten or deleted. The **Download** button next to it saves the same JSON.
 
 Credentials are encrypted with `ENCRYPTION_SECRET` (AES-256-GCM) and never sent back to the browser; Settings only shows masked previews. Because the server connects to whatever a user enters, untrusted accounts are restricted by default. Custom S3 endpoints must be public `https` addresses, and Google Cloud needs a pasted key. On a private instance where you trust every account, set `BACKUP_TRUST_USERS=true`. This allows plain `http` or private-network S3 endpoints, such as MinIO on your LAN. It also lets Google Cloud use the server's own credentials when no key is given, for example the service account on Cloud Run.
 

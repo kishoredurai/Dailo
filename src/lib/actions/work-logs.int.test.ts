@@ -3,21 +3,20 @@ import { refresh } from "next/cache";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { workLogs } from "@/db/schema";
-import { createWorkLog, deleteWorkLog, updateWorkLog } from "@/lib/actions/work-logs";
+import { deleteWorkLog, getDayEntries, logWork, undoLogWork, updateWorkLog } from "@/lib/actions/work-logs";
 import type { CurrentUser } from "@/lib/session";
-import type { WorkLogInput } from "@/lib/work-logs";
+import type { EntryAddition } from "@/lib/work-logs";
 import * as factories from "@/test/factories";
 import { signInAs } from "@/test/session";
 
 const NOT_FOUND = "That entry no longer exists.";
 
-const entry = {
-  title: "Fix login redirect",
-  notes: null,
+const work = {
+  content: "- Fixed the login redirect",
   projectId: null,
   durationMinutes: 45,
   workDate: "2026-12-13",
-} satisfies WorkLogInput;
+} satisfies EntryAddition;
 
 let alice: CurrentUser;
 let bob: CurrentUser;
@@ -33,109 +32,225 @@ async function findLog(id: string) {
   return row;
 }
 
-describe("createWorkLog", () => {
-  it("records general work when no project is given", async () => {
-    const result = await createWorkLog(entry);
+describe("logWork", () => {
+  it("starts the day's general entry when there is none", async () => {
+    const result = await logWork(work);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
+    expect(result.data).toMatchObject({ previous: null, next: { content: work.content, durationMinutes: 45 } });
     expect(await findLog(result.data.id)).toMatchObject({
       userId: alice.id,
       category: "GENERAL",
       projectId: null,
-      title: "Fix login redirect",
+      content: "- Fixed the login redirect",
       durationMinutes: 45,
       workDate: "2026-12-13",
     });
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it("records project work against the user's own projects, archived ones included", async () => {
-    const project = await factories.createProject(alice.id, { isArchived: true });
+  it("adds to the entry the project already has that day", async () => {
+    const project = await factories.createProject(alice.id);
+    const first = await logWork({ ...work, projectId: project.id });
+    const second = await logWork({ ...work, projectId: project.id, content: "1. Reviewed PR #42", durationMinutes: 30 });
 
-    const result = await createWorkLog({ ...entry, projectId: project.id });
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(await findLog(result.data.id)).toMatchObject({ category: "PROJECT", projectId: project.id });
+    if (!first.ok || !second.ok) throw new Error("expected both additions to save");
+    expect(second.data.id).toBe(first.data.id);
+    expect(second.data.previous).toEqual({ content: work.content, durationMinutes: 45 });
+    expect(await db.select().from(workLogs)).toHaveLength(1);
+    expect(await findLog(first.data.id)).toMatchObject({
+      category: "PROJECT",
+      content: "- Fixed the login redirect\n\n1. Reviewed PR #42",
+      durationMinutes: 75,
+    });
   });
 
-  it("refuses another user's project", async () => {
+  it("keeps projects, general work and days apart", async () => {
+    const project = await factories.createProject(alice.id);
+
+    await logWork(work);
+    await logWork({ ...work, projectId: project.id });
+    await logWork({ ...work, workDate: "2026-12-12" });
+
+    expect(await db.select().from(workLogs)).toHaveLength(3);
+  });
+
+  it("keeps each user's entries to themselves", async () => {
+    await factories.createWorkLog(bob.id, { workDate: work.workDate, content: "Bob's work" });
+
+    const result = await logWork(work);
+
+    expect(result.ok && result.data.previous).toBeNull();
+    expect(await db.select().from(workLogs)).toHaveLength(2);
+  });
+
+  it("accepts the user's archived projects but not another user's projects", async () => {
+    const archived = await factories.createProject(alice.id, { isArchived: true });
     const bobs = await factories.createProject(bob.id);
 
-    expect(await createWorkLog({ ...entry, projectId: bobs.id })).toMatchObject({
+    expect((await logWork({ ...work, projectId: archived.id })).ok).toBe(true);
+    expect(await logWork({ ...work, projectId: bobs.id })).toMatchObject({
       ok: false,
       error: "That project isn't available.",
     });
-    expect(await db.select().from(workLogs)).toHaveLength(0);
-  });
-
-  it("validates the title, duration and date", async () => {
-    expect(await createWorkLog({ ...entry, title: "   " })).toMatchObject({
-      ok: false,
-      error: "Describe what you worked on.",
-    });
-    expect(await createWorkLog({ ...entry, durationMinutes: 24 * 60 + 1 })).toMatchObject({
-      ok: false,
-      error: "A single entry can't exceed 24 hours.",
-    });
-    expect(await createWorkLog({ ...entry, workDate: "2026-02-30" })).toMatchObject({
-      ok: false,
-      error: "Pick a valid date.",
-    });
-    expect(await db.select().from(workLogs)).toHaveLength(0);
-  });
-
-  it("uses the client's id and treats a retry with the same id as success", async () => {
-    const id = crypto.randomUUID();
-
-    expect(await createWorkLog(entry, id)).toEqual({ ok: true, data: { id } });
-    expect(await createWorkLog(entry, id)).toEqual({ ok: true, data: { id } });
     expect(await db.select().from(workLogs)).toHaveLength(1);
   });
 
-  it("refuses a client id that belongs to another user's entry", async () => {
-    const bobsLog = await factories.createWorkLog(bob.id, { title: "Bob's work" });
-
-    expect((await createWorkLog(entry, bobsLog.id)).ok).toBe(false);
-    expect(await findLog(bobsLog.id)).toMatchObject({ userId: bob.id, title: "Bob's work" });
-  });
-
-  it("rejects a malformed client id", async () => {
-    expect((await createWorkLog(entry, "temp-123")).ok).toBe(false);
+  it("validates the text, time and date", async () => {
+    expect(await logWork({ ...work, content: "  \n " })).toMatchObject({
+      ok: false,
+      error: "Describe what you worked on.",
+    });
+    expect(await logWork({ ...work, durationMinutes: 24 * 60 + 1 })).toMatchObject({
+      ok: false,
+      error: "A single entry can't exceed 24 hours.",
+    });
+    expect(await logWork({ ...work, workDate: "2026-02-30" })).toMatchObject({ ok: false, error: "Pick a valid date." });
     expect(await db.select().from(workLogs)).toHaveLength(0);
   });
 
-  it("stores blank notes as null and trims the rest", async () => {
-    const blank = await createWorkLog({ ...entry, notes: "   " });
-    const filled = await createWorkLog({ ...entry, notes: "  PR #42  " });
+  it("can add just time to an existing entry, but not nothing at all", async () => {
+    const existing = await factories.createWorkLog(alice.id, { workDate: work.workDate, content: "Standup", durationMinutes: 15 });
 
-    if (!blank.ok || !filled.ok) throw new Error("expected both entries to save");
-    expect(await findLog(blank.data.id)).toMatchObject({ notes: null });
-    expect(await findLog(filled.data.id)).toMatchObject({ notes: "PR #42" });
+    expect((await logWork({ ...work, content: "", durationMinutes: 30 })).ok).toBe(true);
+    expect(await findLog(existing.id)).toMatchObject({ content: "Standup", durationMinutes: 45 });
+    expect(await logWork({ ...work, content: " ", durationMinutes: 0 })).toMatchObject({
+      ok: false,
+      error: "Write something or add time first.",
+    });
+  });
+
+  it("refuses an addition that would take the entry past 24 hours", async () => {
+    const existing = await factories.createWorkLog(alice.id, { workDate: work.workDate, durationMinutes: 23 * 60 });
+
+    expect(await logWork({ ...work, durationMinutes: 90 })).toMatchObject({
+      ok: false,
+      error: "That would put the entry over 24 hours.",
+    });
+    expect(await findLog(existing.id)).toMatchObject({ content: "Did some work", durationMinutes: 23 * 60 });
+  });
+
+  it("uses the client's id for a new entry and treats a retry as already done", async () => {
+    const id = crypto.randomUUID();
+
+    expect(await logWork(work, id)).toMatchObject({ ok: true, data: { id, previous: null } });
+    expect(await logWork(work, id)).toMatchObject({ ok: true, data: { id, previous: null } });
+    expect(await db.select().from(workLogs)).toHaveLength(1);
+    expect(await findLog(id)).toMatchObject({ content: work.content, durationMinutes: 45 });
+  });
+
+  it("refuses a client id that belongs to another user's entry", async () => {
+    const bobsLog = await factories.createWorkLog(bob.id, { content: "Bob's work" });
+
+    expect((await logWork(work, bobsLog.id)).ok).toBe(false);
+    expect(await findLog(bobsLog.id)).toMatchObject({ userId: bob.id, content: "Bob's work" });
+  });
+
+  it("rejects a malformed client id", async () => {
+    expect((await logWork(work, "temp-123")).ok).toBe(false);
+    expect(await db.select().from(workLogs)).toHaveLength(0);
+  });
+});
+
+describe("undoLogWork", () => {
+  it("removes an entry that the undone log started", async () => {
+    const logged = await logWork(work);
+    if (!logged.ok) throw new Error("expected the entry to save");
+
+    expect(await undoLogWork(logged.data.id, logged.data)).toEqual({ ok: true, data: null });
+    expect(await findLog(logged.data.id)).toBeUndefined();
+  });
+
+  it("puts the entry back the way it was before the addition", async () => {
+    const existing = await factories.createWorkLog(alice.id, { workDate: work.workDate, content: "Standup", durationMinutes: 15 });
+    const logged = await logWork(work);
+    if (!logged.ok) throw new Error("expected the addition to save");
+
+    expect((await undoLogWork(logged.data.id, logged.data)).ok).toBe(true);
+    expect(await findLog(existing.id)).toMatchObject({ content: "Standup", durationMinutes: 15 });
+  });
+
+  it("refuses once the entry has changed since", async () => {
+    const logged = await logWork(work);
+    if (!logged.ok) throw new Error("expected the entry to save");
+    await updateWorkLog(logged.data.id, { ...work, content: "Rewritten" });
+
+    expect(await undoLogWork(logged.data.id, logged.data)).toMatchObject({
+      ok: false,
+      error: "The entry has changed since, so this can't be undone. Edit it instead.",
+    });
+    expect(await findLog(logged.data.id)).toMatchObject({ content: "Rewritten" });
+  });
+
+  it("cannot touch another user's entry", async () => {
+    const bobsLog = await factories.createWorkLog(bob.id, { content: "Bob's work" });
+    const change = { previous: null, next: { content: "Bob's work", durationMinutes: bobsLog.durationMinutes } };
+
+    expect(await undoLogWork(bobsLog.id, change)).toEqual({ ok: false, error: NOT_FOUND });
+    expect(await findLog(bobsLog.id)).toBeDefined();
   });
 });
 
 describe("updateWorkLog", () => {
-  it("moves an entry between project and general work", async () => {
+  it("saves the text and time, and moves the entry between project and general work", async () => {
     const project = await factories.createProject(alice.id);
     const log = await factories.createWorkLog(alice.id);
 
-    expect(await updateWorkLog(log.id, { ...entry, projectId: project.id, title: "Renamed" })).toEqual({
+    expect(await updateWorkLog(log.id, { ...work, projectId: project.id, content: "**Renamed**" })).toEqual({
       ok: true,
-      data: null,
+      data: { id: log.id, merged: false },
     });
-    expect(await findLog(log.id)).toMatchObject({ category: "PROJECT", projectId: project.id, title: "Renamed" });
+    expect(await findLog(log.id)).toMatchObject({
+      category: "PROJECT",
+      projectId: project.id,
+      content: "**Renamed**",
+      durationMinutes: 45,
+      workDate: work.workDate,
+    });
 
-    expect((await updateWorkLog(log.id, { ...entry, projectId: null })).ok).toBe(true);
+    expect((await updateWorkLog(log.id, { ...work, projectId: null })).ok).toBe(true);
     expect(await findLog(log.id)).toMatchObject({ category: "GENERAL", projectId: null });
   });
 
-  it("cannot edit another user's entry", async () => {
-    const bobsLog = await factories.createWorkLog(bob.id, { title: "Bob's work" });
+  it("merges into the entry already on the project and day it moves to", async () => {
+    const earlier = await factories.createWorkLog(alice.id, { workDate: "2026-12-12", content: "Earlier", durationMinutes: 60 });
+    const moved = await factories.createWorkLog(alice.id, { workDate: "2026-12-13", content: "Later", durationMinutes: 30 });
 
-    expect(await updateWorkLog(bobsLog.id, { ...entry, title: "Edited" })).toEqual({ ok: false, error: NOT_FOUND });
-    expect(await findLog(bobsLog.id)).toMatchObject({ title: "Bob's work" });
+    expect(await updateWorkLog(moved.id, { ...work, content: "Later", durationMinutes: 30, workDate: "2026-12-12" })).toEqual({
+      ok: true,
+      data: { id: earlier.id, merged: true },
+    });
+    expect(await findLog(earlier.id)).toMatchObject({ content: "Earlier\n\nLater", durationMinutes: 90 });
+    expect(await findLog(moved.id)).toBeUndefined();
+  });
+
+  it("refuses a merge that would go past 24 hours", async () => {
+    const full = await factories.createWorkLog(alice.id, { workDate: "2026-12-12", durationMinutes: 23 * 60 + 20 });
+    const moved = await factories.createWorkLog(alice.id, { workDate: "2026-12-13", durationMinutes: 60 });
+
+    expect(await updateWorkLog(moved.id, { ...work, durationMinutes: 60, workDate: "2026-12-12" })).toMatchObject({
+      ok: false,
+      error: "That would put the entry over 24 hours.",
+    });
+    expect(await findLog(full.id)).toMatchObject({ durationMinutes: 23 * 60 + 20 });
+    expect(await findLog(moved.id)).toBeDefined();
+  });
+
+  it("requires text", async () => {
+    const log = await factories.createWorkLog(alice.id);
+
+    expect(await updateWorkLog(log.id, { ...work, content: "   " })).toMatchObject({
+      ok: false,
+      error: "Describe what you worked on.",
+    });
+  });
+
+  it("cannot edit another user's entry", async () => {
+    const bobsLog = await factories.createWorkLog(bob.id, { content: "Bob's work" });
+
+    expect(await updateWorkLog(bobsLog.id, { ...work, content: "Edited" })).toEqual({ ok: false, error: NOT_FOUND });
+    expect(await findLog(bobsLog.id)).toMatchObject({ content: "Bob's work" });
   });
 });
 
@@ -152,5 +267,20 @@ describe("deleteWorkLog", () => {
 
     expect(await deleteWorkLog(bobsLog.id)).toEqual({ ok: false, error: NOT_FOUND });
     expect(await findLog(bobsLog.id)).toBeDefined();
+  });
+});
+
+describe("getDayEntries", () => {
+  it("lists the signed-in user's entries for that day with their projects", async () => {
+    const project = await factories.createProject(alice.id, { name: "Client Portal" });
+    await factories.createWorkLog(alice.id, { workDate: work.workDate, projectId: project.id, content: "Portal work" });
+    await factories.createWorkLog(alice.id, { workDate: "2026-12-12", content: "Yesterday" });
+    await factories.createWorkLog(bob.id, { workDate: work.workDate, content: "Bob's work" });
+
+    const entries = await getDayEntries(work.workDate);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ content: "Portal work", project: { id: project.id, name: "Client Portal" } });
+    expect(await getDayEntries("not-a-date")).toEqual([]);
   });
 });

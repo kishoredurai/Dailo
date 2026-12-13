@@ -1,65 +1,57 @@
 import { z } from "zod";
 import { isDateKey } from "@/lib/dates";
+import { MAX_DURATION_MINUTES } from "@/lib/duration";
+import { countTags, ENTRY_CONTENT_MAX, normalizeContent } from "@/lib/entry-content";
 
-export const MAX_DURATION_MINUTES = 24 * 60;
-export const WORK_LOG_TITLE_MAX = 200;
+const content = z
+  .string()
+  .transform(normalizeContent)
+  .refine((value) => value.length <= ENTRY_CONTENT_MAX, "This entry is too long. Split it across days or projects.");
 
-export const workLogInputSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, "Describe what you worked on.")
-    .max(WORK_LOG_TITLE_MAX, `Keep it under ${WORK_LOG_TITLE_MAX} characters.`),
-  notes: z
-    .string()
-    .trim()
-    .max(5000, "Notes are limited to 5,000 characters.")
-    .nullish()
-    .transform((notes) => notes || null),
+const entryFields = {
   projectId: z.uuid().nullable(),
   durationMinutes: z.number().int().min(0).max(MAX_DURATION_MINUTES, "A single entry can't exceed 24 hours."),
   workDate: z
     .string()
     .refine((value) => isDateKey(value) && value >= "2000-01-01" && value <= "2100-12-31", "Pick a valid date."),
+};
+
+/** A whole entry, as the editor saves it. */
+export const entryInputSchema = z.object({
+  content: content.refine((value) => value.length > 0, "Describe what you worked on."),
+  ...entryFields,
 });
 
-export type WorkLogInput = z.input<typeof workLogInputSchema>;
+/** More text, more time or both, added to the day's entry for a project. */
+export const entryAdditionSchema = z.object({ content, ...entryFields });
+
+export type EntryInput = z.input<typeof entryInputSchema>;
+export type EntryAddition = z.input<typeof entryAdditionSchema>;
 
 export type DayLogProject = { id: string; name: string; colorHex: string; isArchived?: boolean };
 
-/** One entry as the daily view shows it. */
+/** A day's entry for one project (or for general work), as the app shows it. */
 export type DayLog = {
   id: string;
-  title: string;
-  notes: string | null;
+  content: string;
   durationMinutes: number;
   workDate: string;
   project: DayLogProject | null;
 };
 
-export type DayLogGroup = { key: string; project: DayLogProject | null; logs: DayLog[]; loggedMinutes: number };
-
-export type DaySummary = { loggedMinutes: number; entryCount: number; projectCount: number };
+export type DaySummary = { loggedMinutes: number; entryCount: number; blockerCount: number };
 
 export function summarizeLogs(logs: readonly DayLog[]): DaySummary {
   return {
     loggedMinutes: logs.reduce((total, log) => total + log.durationMinutes, 0),
     entryCount: logs.length,
-    projectCount: new Set(logs.flatMap((log) => (log.project ? [log.project.id] : []))).size,
+    blockerCount: logs.reduce((total, log) => total + countTags(log.content).blocker, 0),
   };
 }
 
-/** Project groups sorted by name, then general work; entries keep their order within a group. */
-export function groupDayLogs(logs: readonly DayLog[]): DayLogGroup[] {
-  const groups = new Map<string, DayLogGroup>();
-  for (const log of logs) {
-    const key = log.project?.id ?? "general";
-    const group = groups.get(key) ?? { key, project: log.project, logs: [], loggedMinutes: 0 };
-    group.logs.push(log);
-    group.loggedMinutes += log.durationMinutes;
-    groups.set(key, group);
-  }
-  return [...groups.values()].sort((a, b) => {
+/** Projects by name, then general work. */
+export function sortDayLogs<T extends DayLog>(logs: readonly T[]): T[] {
+  return [...logs].sort((a, b) => {
     if (!a.project || !b.project) return a.project ? -1 : b.project ? 1 : 0;
     return a.project.name.localeCompare(b.project.name, undefined, { sensitivity: "base" });
   });

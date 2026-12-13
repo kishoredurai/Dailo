@@ -47,7 +47,7 @@ export async function createWorkLog(userId: string, overrides: Partial<NewWorkLo
     .values({
       userId,
       category: overrides.projectId ? "PROJECT" : "GENERAL",
-      title: "Did some work",
+      content: "Did some work",
       durationMinutes: 30,
       workDate: "2026-12-10",
       ...overrides,

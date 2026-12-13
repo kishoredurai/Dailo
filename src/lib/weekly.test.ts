@@ -11,8 +11,7 @@ function entry(overrides: Partial<DayLog>): DayLog {
   sequence += 1;
   return {
     id: `log-${sequence}`,
-    title: `Entry ${sequence}`,
-    notes: null,
+    content: `Entry ${sequence}`,
     durationMinutes: 30,
     workDate: WEEK_START,
     project: null,
@@ -21,17 +20,26 @@ function entry(overrides: Partial<DayLog>): DayLog {
 }
 
 const entries = [
-  entry({ project: portal, title: "Build login page", durationMinutes: 150, workDate: "2026-12-07" }),
   entry({
     project: portal,
-    title: "Fix invoice export bug",
+    content: "- Built the login page\n- Wired up SSO",
+    durationMinutes: 150,
+    workDate: "2026-12-07",
+  }),
+  entry({
+    project: portal,
+    content: "Fixed invoice export bug\n\nCustomer: ACME\nShipped in v2.3\n\n#blocker waiting on a test account",
     durationMinutes: 90,
     workDate: "2026-12-11",
-    notes: "Customer: ACME\nShipped in v2.3",
   }),
-  entry({ title: "Team standup", durationMinutes: 15, workDate: "2026-12-11" }),
-  entry({ project: tools, title: "Upgrade CI runners", durationMinutes: 45, workDate: "2026-12-12" }),
-  entry({ project: portal, title: "Plan Q1 roadmap", durationMinutes: 0, workDate: "2026-12-13" }),
+  entry({ content: "Team standup", durationMinutes: 15, workDate: "2026-12-11" }),
+  entry({
+    project: tools,
+    content: "1. Upgraded CI runners\n2. #note reboot them weekly",
+    durationMinutes: 45,
+    workDate: "2026-12-12",
+  }),
+  entry({ project: portal, content: "Plan Q1 roadmap", durationMinutes: 0, workDate: "2026-12-13" }),
 ];
 
 describe("rollupEntries", () => {
@@ -76,7 +84,7 @@ describe("buildWeeklyMatrix", () => {
 });
 
 describe("weeklyMarkdown", () => {
-  it("renders a time table and each project's entries", () => {
+  it("renders a time table, the week's blockers and notes, and each project's entries by day", () => {
     const matrix = buildWeeklyMatrix(WEEK_START, rollupEntries(entries));
 
     expect(weeklyMarkdown(matrix, entries)).toBe(
@@ -92,24 +100,57 @@ describe("weeklyMarkdown", () => {
         "| General | – | – | – | – | 15m | – | – | **15m** |",
         "| **Total** | **2h 30m** | – | – | – | **1h 45m** | **45m** | – | **5h** |",
         "",
+        "## Blockers",
+        "",
+        "- Client Portal · Fri, Dec 11: waiting on a test account",
+        "",
+        "## Notes",
+        "",
+        "- Internal Tools · Sat, Dec 12: reboot them weekly",
+        "",
         "## Client Portal (4h)",
         "",
-        "- Mon, Dec 7: Build login page (2h 30m)",
-        "- Fri, Dec 11: Fix invoice export bug (1h 30m)",
-        "  > Customer: ACME",
-        "  > Shipped in v2.3",
-        "- Sun, Dec 13: Plan Q1 roadmap",
+        "### Mon, Dec 7 · 2h 30m",
+        "",
+        "- Built the login page",
+        "- Wired up SSO",
+        "",
+        "### Fri, Dec 11 · 1h 30m",
+        "",
+        "Fixed invoice export bug",
+        "",
+        "Customer: ACME",
+        "Shipped in v2.3",
+        "",
+        "#blocker waiting on a test account",
+        "",
+        "### Sun, Dec 13",
+        "",
+        "Plan Q1 roadmap",
         "",
         "## Internal Tools (45m)",
         "",
-        "- Sat, Dec 12: Upgrade CI runners (45m)",
+        "### Sat, Dec 12 · 45m",
+        "",
+        "1. Upgraded CI runners",
+        "2. #note reboot them weekly",
         "",
         "## General (15m)",
         "",
-        "- Fri, Dec 11: Team standup (15m)",
+        "### Fri, Dec 11 · 15m",
+        "",
+        "Team standup",
         "",
       ].join("\n"),
     );
+  });
+
+  it("leaves out the blocker and note sections when nothing is tagged", () => {
+    const logs = [entry({ project: portal, content: "Quiet day", durationMinutes: 60 })];
+    const markdown = weeklyMarkdown(buildWeeklyMatrix(WEEK_START, rollupEntries(logs)), logs);
+
+    expect(markdown).not.toContain("## Blockers");
+    expect(markdown).not.toContain("## Notes");
   });
 
   it("escapes pipes in project names inside the table", () => {

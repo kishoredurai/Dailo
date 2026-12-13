@@ -153,7 +153,7 @@ describe("restoreFromBackup", () => {
 
   async function exportedJson() {
     const source = await factories.createUser();
-    await factories.createWorkLog(source.id, { title: "From the backup" });
+    await factories.createWorkLog(source.id, { content: "From the backup" });
     return JSON.stringify(await exportUserData(source.id));
   }
 
@@ -161,7 +161,10 @@ describe("restoreFromBackup", () => {
     const json = await exportedJson();
     await signedInUser();
 
-    expect(await restoreFromBackup(formWith(json))).toEqual({ ok: true, data: { projectsAdded: 0, entriesAdded: 1, entriesSkipped: 0 } });
+    expect(await restoreFromBackup(formWith(json))).toEqual({
+      ok: true,
+      data: { projectsAdded: 0, entriesAdded: 1, entriesMerged: 0, entriesSkipped: 0 },
+    });
   });
 
   it("accepts the gzipped snapshots from S3", async () => {

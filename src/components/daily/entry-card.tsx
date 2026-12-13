@@ -1,0 +1,153 @@
+"use client";
+
+import { EllipsisIcon, InboxIcon, OctagonAlertIcon, PencilIcon, PlusIcon, StickyNoteIcon, Trash2Icon } from "lucide-react";
+import { motion, useMotionValue, useTransform } from "motion/react";
+import { EntryContent } from "@/components/entries/entry-content";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { formatDuration } from "@/lib/duration";
+import { countTags } from "@/lib/entry-content";
+import { cn } from "@/lib/utils";
+import type { DayLog } from "@/lib/work-logs";
+
+/** How far a card must be dragged before letting go deletes it. */
+const SWIPE_THRESHOLD = 96;
+
+const spring = { type: "spring", bounce: 0.15, duration: 0.4 } as const;
+
+export type ViewLog = DayLog & { pending?: boolean };
+
+type EntryCardProps = {
+  entry: ViewLog;
+  swipeEnabled: boolean;
+  onEdit: () => void;
+  onAddMore: () => void;
+  onDelete: () => void;
+};
+
+/** A day's entry for one project: its text with highlights, the time on it, and its actions. */
+export function EntryCard({ entry, swipeEnabled, onEdit, onAddMore, onDelete }: EntryCardProps) {
+  const x = useMotionValue(0);
+  const deleteOpacity = useTransform(x, [-SWIPE_THRESHOLD, -16], [1, 0]);
+  const name = entry.project?.name ?? "General";
+  const tags = countTags(entry.content);
+
+  // Clicking the text edits it, unless the click was selecting text or following a link.
+  function onBodyClick(event: React.MouseEvent) {
+    if (entry.pending || (event.target as HTMLElement).closest("a")) return;
+    if (window.getSelection()?.toString()) return;
+    onEdit();
+  }
+
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
+      transition={spring}
+      className="relative"
+      aria-label={`${name} entry`}
+    >
+      {swipeEnabled && (
+        <motion.div
+          aria-hidden
+          style={{ opacity: deleteOpacity }}
+          className="absolute inset-0 flex items-center justify-end gap-1.5 rounded-2xl px-4 text-sm font-medium text-destructive"
+        >
+          Delete
+          <Trash2Icon className="size-4" />
+        </motion.div>
+      )}
+
+      <motion.div
+        drag={swipeEnabled && !entry.pending ? "x" : false}
+        dragDirectionLock
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={{ left: 0.55, right: 0.05 }}
+        dragSnapToOrigin
+        onDragEnd={(_, info) => {
+          if (info.offset.x < -SWIPE_THRESHOLD) onDelete();
+        }}
+        style={{ x, touchAction: "pan-y" }}
+        className={cn(
+          "group relative rounded-2xl bg-card ring-1 ring-foreground/10 transition-[opacity,box-shadow] hover:shadow-sm",
+          entry.pending && "opacity-60",
+        )}
+      >
+        <header className="flex items-center gap-2 px-4 pt-3">
+          {entry.project ? (
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: entry.project.colorHex }} />
+          ) : (
+            <InboxIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          )}
+          <h2 className="truncate text-sm font-semibold">{name}</h2>
+          {entry.project?.isArchived && (
+            <Badge variant="outline" className="text-[10px]">
+              Archived
+            </Badge>
+          )}
+          {tags.blocker > 0 && (
+            <span
+              title={`${tags.blocker} ${tags.blocker === 1 ? "blocker" : "blockers"}`}
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-destructive"
+            >
+              <OctagonAlertIcon className="size-3.5" />
+              {tags.blocker}
+            </span>
+          )}
+          {tags.note > 0 && (
+            <span
+              title={`${tags.note} ${tags.note === 1 ? "note" : "notes"}`}
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-amber-600 dark:text-amber-400"
+            >
+              <StickyNoteIcon className="size-3.5" />
+              {tags.note}
+            </span>
+          )}
+          <span className="ml-auto shrink-0 text-xs font-medium tabular-nums">
+            {entry.durationMinutes ? formatDuration(entry.durationMinutes) : "No time"}
+          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                disabled={entry.pending}
+                className="-my-1 -mr-2 text-muted-foreground"
+                aria-label={`Actions for the ${name} entry`}
+              >
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onSelect={onEdit}>
+                <PencilIcon />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onAddMore}>
+                <PlusIcon />
+                Add more
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                <Trash2Icon />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
+        <div onClick={onBodyClick} className={cn("px-4 pt-1.5 pb-3.5", !entry.pending && "cursor-text")}>
+          <EntryContent content={entry.content} />
+        </div>
+      </motion.div>
+    </motion.li>
+  );
+}

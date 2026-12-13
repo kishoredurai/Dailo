@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -134,15 +135,16 @@ export const workLogs = pgTable(
       .notNull(),
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
     category: workCategoryEnum("category").notNull(),
-    title: text("title").notNull(),
-    notes: text("notes"),
+    // Markdown: paragraphs, lists, bold and italic, with #blocker / #note marking lines.
+    content: text("content").notNull(),
     durationMinutes: integer("duration_minutes").default(0).notNull(),
     // The calendar day in the user's timezone, as 'YYYY-MM-DD'.
     workDate: date("work_date", { mode: "string" }).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    index("work_logs_user_date_idx").on(table.userId, table.workDate),
+    // One entry per project per day; general work (no project) counts as one project.
+    unique("work_logs_user_day_project_key").on(table.userId, table.workDate, table.projectId).nullsNotDistinct(),
     index("work_logs_project_id_idx").on(table.projectId),
   ],
 );

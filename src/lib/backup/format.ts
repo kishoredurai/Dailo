@@ -1,19 +1,20 @@
 import { z } from "zod";
 import { addDays, isoWeekKey, startOfIsoWeek } from "@/lib/dates";
+import { legacyContent } from "@/lib/entry-content";
 import { projectInputSchema } from "@/lib/projects";
 import { buildWeeklyMatrix, rollupEntries, weeklyMarkdown } from "@/lib/weekly";
-import { type DayLog, workLogInputSchema } from "@/lib/work-logs";
+import { type DayLog, entryInputSchema } from "@/lib/work-logs";
 
 export const BACKUP_FORMAT = "dailo-backup";
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 export type BackupProject = { id: string; name: string; colorHex: string; isArchived: boolean; createdAt: string };
 
 export type BackupEntry = {
   id: string;
   projectId: string | null;
-  title: string;
-  notes: string | null;
+  /** Markdown, as written in the entry editor. */
+  content: string;
   durationMinutes: number;
   workDate: string;
   createdAt: string;
@@ -53,8 +54,7 @@ export function createBackupBundle(document: BackupDocument, date: string): Back
         const project = entry.projectId ? projects.get(entry.projectId) : undefined;
         return {
           id: entry.id,
-          title: entry.title,
-          notes: entry.notes,
+          content: entry.content,
           durationMinutes: entry.durationMinutes,
           workDate: entry.workDate,
           project: project ? { id: project.id, name: project.name, colorHex: project.colorHex, isArchived: project.isArchived } : null,
@@ -71,27 +71,49 @@ export function createBackupBundle(document: BackupDocument, date: string): Back
 
 const isoDateTime = z.iso.datetime({ offset: true });
 
-const backupDocumentSchema = z.object({
-  format: z.literal(BACKUP_FORMAT),
-  version: z.literal(BACKUP_VERSION),
-  projects: z
-    .array(
-      z.object({
-        id: z.uuid(),
-        name: projectInputSchema.shape.name,
-        colorHex: projectInputSchema.shape.colorHex,
-        isArchived: z.boolean().default(false),
-        createdAt: isoDateTime.optional(),
-      }),
-    )
-    .max(5_000),
-  // Older backups also carry a `status` per entry, which zod drops: every entry is logged work now.
-  entries: z
-    .array(workLogInputSchema.extend({ id: z.uuid(), createdAt: isoDateTime.optional() }))
-    .max(100_000),
-});
+const projectsSchema = z
+  .array(
+    z.object({
+      id: z.uuid(),
+      name: projectInputSchema.shape.name,
+      colorHex: projectInputSchema.shape.colorHex,
+      isArchived: z.boolean().default(false),
+      createdAt: isoDateTime.optional(),
+    }),
+  )
+  .max(5_000);
+
+const entryMeta = { id: z.uuid(), createdAt: isoDateTime.optional() };
+
+// Version 1 entries had a title and notes instead of Markdown content. The oldest ones also
+// carry a `status`, which zod drops: every entry is logged work now.
+const legacyEntrySchema = entryInputSchema
+  .omit({ content: true })
+  .extend({
+    ...entryMeta,
+    title: z.string().trim().min(1).max(200),
+    notes: z.string().trim().max(5000).nullish(),
+  })
+  .transform(({ title, notes, ...entry }) => ({ ...entry, content: legacyContent(title, notes) }));
+
+const backupDocumentSchema = z.discriminatedUnion("version", [
+  z.object({
+    format: z.literal(BACKUP_FORMAT),
+    version: z.literal(1),
+    projects: projectsSchema,
+    entries: z.array(legacyEntrySchema).max(100_000),
+  }),
+  z.object({
+    format: z.literal(BACKUP_FORMAT),
+    version: z.literal(BACKUP_VERSION),
+    projects: projectsSchema,
+    entries: z.array(entryInputSchema.extend(entryMeta)).max(100_000),
+  }),
+]);
 
 export type RestorableBackup = z.output<typeof backupDocumentSchema>;
+
+const SUPPORTED_VERSIONS: unknown[] = [1, BACKUP_VERSION];
 
 const describePath = (path: PropertyKey[]) =>
   path.map((part, index) => (typeof part === "number" ? `[${part}]` : `${index ? "." : ""}${String(part)}`)).join("");
@@ -106,7 +128,9 @@ export function parseBackup(text: string): { ok: true; data: RestorableBackup } 
   }
   const header = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   if (header.format !== BACKUP_FORMAT) return { ok: false, error: "That file isn't a Dailo backup." };
-  if (header.version !== BACKUP_VERSION) return { ok: false, error: `Backup version ${String(header.version)} isn't supported.` };
+  if (!SUPPORTED_VERSIONS.includes(header.version)) {
+    return { ok: false, error: `Backup version ${String(header.version)} isn't supported.` };
+  }
 
   const parsed = backupDocumentSchema.safeParse(raw);
   if (!parsed.success) {

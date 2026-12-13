@@ -1,5 +1,6 @@
 import { formatDateKey, formatWeekRange, isoWeekKey, weekDays } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
+import { taggedLines } from "@/lib/entry-content";
 import type { DayLog, DayLogProject } from "@/lib/work-logs";
 
 /** Time on one project (or general work) on one day, as the SQL rollup returns it. */
@@ -110,17 +111,25 @@ export function weeklyMarkdown(matrix: WeeklyMatrix, entries: readonly DayLog[])
   const dayTotals = matrix.dayTotals.map((minutes) => (minutes ? `**${formatDuration(minutes)}**` : "–"));
   lines.push(`| **Total** | ${dayTotals.join(" | ")} | **${formatDuration(matrix.totalMinutes)}** |`, "");
 
+  const dayLabel = (workDate: string) => formatDateKey(workDate, { weekday: "short", month: "short", day: "numeric" });
+
+  for (const [tag, heading] of [["blocker", "Blockers"], ["note", "Notes"]] as const) {
+    const tagged = entries.flatMap((entry) =>
+      taggedLines(entry.content, tag).map(
+        (line) => `- ${entry.project?.name ?? "General"} · ${dayLabel(entry.workDate)}: ${line}`,
+      ),
+    );
+    if (tagged.length > 0) lines.push(`## ${heading}`, "", ...tagged, "");
+  }
+
   for (const row of matrix.rows) {
     const rowEntries = entries.filter((entry) => rowKey(entry.project) === row.key);
     if (rowEntries.length === 0) continue;
     lines.push(`## ${row.project?.name ?? "General"} (${formatDuration(row.totalMinutes)})`, "");
     for (const entry of rowEntries) {
-      const day = formatDateKey(entry.workDate, { weekday: "short", month: "short", day: "numeric" });
-      const time = entry.durationMinutes ? ` (${formatDuration(entry.durationMinutes)})` : "";
-      lines.push(`- ${day}: ${entry.title}${time}`);
-      for (const note of entry.notes?.split("\n") ?? []) lines.push(`  > ${note}`);
+      const time = entry.durationMinutes ? ` · ${formatDuration(entry.durationMinutes)}` : "";
+      lines.push(`### ${dayLabel(entry.workDate)}${time}`, "", entry.content, "");
     }
-    lines.push("");
   }
 
   return `${lines.join("\n").trimEnd()}\n`;

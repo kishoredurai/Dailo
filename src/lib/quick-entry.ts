@@ -1,26 +1,17 @@
 /**
- * Parser for the quick entry box: "Fix invoice export @client-portal #1h30m".
+ * The tokens you can type while writing an entry:
  *
- *   @handle   assigns a project (exact handle, or an unambiguous prefix)
- *   #duration logs time: 45m, 1h, 1.5h, 1h30m, 1h30, 1:30 (a unit is required,
- *             so issue references like #123 stay in the title)
- *
- * Unrecognised tokens stay in the title untouched.
+ *   @handle   picks a project (exact handle, or an unambiguous prefix)
+ *   #duration adds time: 45m, 1h, 1.5h, 1h30m, 1h30, 1:30 (a unit is required,
+ *             so issue references like #123 stay in the text)
  */
+import { MAX_DURATION_MINUTES } from "@/lib/duration";
 import { projectSlug } from "@/lib/projects";
-import { MAX_DURATION_MINUTES } from "@/lib/work-logs";
 
 export type QuickEntryProject = { id: string; name: string; colorHex: string };
 
-export type ParsedQuickEntry = {
-  title: string;
-  project: QuickEntryProject | null;
-  durationMinutes: number | null;
-  unknownHandles: string[];
-};
-
-const HANDLE_RE = /^[\p{L}\p{M}\p{N}_-]+$/u;
-const TRAILING_PUNCTUATION_RE = /[.,;:!?)]+$/;
+export const HANDLE_RE = /^[\p{L}\p{M}\p{N}_-]+$/u;
+export const TRAILING_PUNCTUATION_RE = /[.,;:!?)]+$/;
 
 /** Minutes for a duration like "45m", "1.5h", "1h30m", "1h30" or "1:30"; null if invalid. */
 export function parseDuration(raw: string): number | null {
@@ -61,62 +52,6 @@ export function matchProject<T extends QuickEntryProject>(handle: string, projec
   return prefixed.length === 1 ? prefixed[0].project : null;
 }
 
-export function parseQuickEntry(input: string, projects: readonly QuickEntryProject[]): ParsedQuickEntry {
-  const titleWords: string[] = [];
-  const unknownHandles: string[] = [];
-  let project: QuickEntryProject | null = null;
-  let durationMinutes: number | null = null;
-
-  for (const word of input.split(/\s+/).filter(Boolean)) {
-    const bare = word.replace(TRAILING_PUNCTUATION_RE, "");
-
-    if (bare.startsWith("@") && HANDLE_RE.test(bare.slice(1))) {
-      const handle = bare.slice(1);
-      const match = matchProject(handle, projects);
-      if (match && !project) {
-        project = match;
-        continue;
-      }
-      if (!match) unknownHandles.push(handle);
-    } else if (bare.startsWith("#") && durationMinutes === null) {
-      const minutes = parseDuration(bare.slice(1));
-      if (minutes !== null) {
-        durationMinutes = minutes;
-        continue;
-      }
-    }
-
-    titleWords.push(word);
-  }
-
-  return { title: titleWords.join(" "), project, durationMinutes, unknownHandles };
-}
-
-export type CaretToken = { kind: "project" | "duration"; query: string; start: number; end: number };
-
-/** The @ or # token being typed at the caret, for autocomplete. */
-export function tokenAtCaret(text: string, caret: number): CaretToken | null {
-  let start = caret;
-  while (start > 0 && !/\s/.test(text[start - 1])) start--;
-  let end = caret;
-  while (end < text.length && !/\s/.test(text[end])) end++;
-
-  const sigil = text[start];
-  if (sigil !== "@" && sigil !== "#") return null;
-  return { kind: sigil === "@" ? "project" : "duration", query: text.slice(start + 1, caret), start, end };
-}
-
-/** Replaces the token spanning [start, end) and returns the new text and caret position. */
-export function replaceToken(text: string, token: Pick<CaretToken, "start" | "end">, replacement: string) {
-  const after = text.slice(token.end);
-  const followedBySpace = after.startsWith(" ");
-  const insert = followedBySpace ? replacement : `${replacement} `;
-  return {
-    text: text.slice(0, token.start) + insert + after,
-    caret: token.start + insert.length + (followedBySpace ? 1 : 0),
-  };
-}
-
 /** Projects whose handle starts with (then contains) the query, best matches first. */
 export function suggestProjects<T extends QuickEntryProject>(query: string, projects: readonly T[], limit = 6): T[] {
   const needle = compact(projectSlug(query));
@@ -131,23 +66,4 @@ export function suggestProjects<T extends QuickEntryProject>(query: string, proj
     .sort((a, b) => a.score - b.score || a.project.name.localeCompare(b.project.name))
     .slice(0, limit)
     .map(({ project }) => project);
-}
-
-/** Swaps the entry's project or duration token for `token`, or appends it if there is none. */
-export function setToken(
-  text: string,
-  kind: CaretToken["kind"],
-  token: string,
-  projects: readonly QuickEntryProject[],
-): string {
-  const words = text.split(/\s+/).filter(Boolean);
-  const index = words.findIndex((word) => {
-    const bare = word.replace(TRAILING_PUNCTUATION_RE, "");
-    return kind === "project"
-      ? bare.startsWith("@") && matchProject(bare.slice(1), projects) !== null
-      : bare.startsWith("#") && parseDuration(bare.slice(1)) !== null;
-  });
-  if (index === -1) words.push(token);
-  else words[index] = token;
-  return `${words.join(" ")} `;
 }

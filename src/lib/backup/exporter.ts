@@ -33,8 +33,7 @@ export async function exportUserData(userId: string, now: Date = new Date()): Pr
       .select({
         id: workLogs.id,
         projectId: workLogs.projectId,
-        title: workLogs.title,
-        notes: workLogs.notes,
+        content: workLogs.content,
         durationMinutes: workLogs.durationMinutes,
         workDate: workLogs.workDate,
         createdAt: workLogs.createdAt,

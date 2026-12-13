@@ -29,6 +29,20 @@
       "when": 1797190842057,
       "tag": "0003_remove_task_status",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797191561484,
+      "tag": "0004_entry_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797191580255,
+      "tag": "0005_one_entry_per_project_day",
+      "breakpoints": true
     }
   ]
 }
