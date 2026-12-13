@@ -11,7 +11,6 @@ import {
   ResponsiveDialogClose,
   ResponsiveDialogFooter,
 } from "@/components/responsive-dialog";
-import { STATUS_ICONS } from "@/components/status-icon";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -19,13 +18,12 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { FieldErrors } from "@/lib/action-result";
 import { updateWorkLog } from "@/lib/actions/work-logs";
 import { relativeDayLabel } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { parseDuration } from "@/lib/quick-entry";
-import { type DayLog, STATUS_LABELS, TASK_STATUSES, type TaskStatus, WORK_LOG_TITLE_MAX } from "@/lib/work-logs";
+import { type DayLog, WORK_LOG_TITLE_MAX } from "@/lib/work-logs";
 
 const GENERAL = "general";
 
@@ -66,7 +64,6 @@ function WorkLogForm({ log, today, onSaved }: { log: DayLog; today: string; onSa
   const [title, setTitle] = useState(log.title);
   const [projectId, setProjectId] = useState(log.project?.id ?? GENERAL);
   const [duration, setDuration] = useState(log.durationMinutes ? formatDuration(log.durationMinutes) : "");
-  const [status, setStatus] = useState<TaskStatus>(log.status);
   const [workDate, setWorkDate] = useState(log.workDate);
   const [notes, setNotes] = useState(log.notes ?? "");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -89,7 +86,6 @@ function WorkLogForm({ log, today, onSaved }: { log: DayLog; today: string; onSa
         title,
         notes,
         projectId: projectId === GENERAL ? null : projectId,
-        status,
         durationMinutes: minutes,
         workDate,
       }).catch(() => null);
@@ -135,29 +131,29 @@ function WorkLogForm({ log, today, onSaved }: { log: DayLog; today: string; onSa
             {fieldError("title")}
           </Field>
 
-          <div className="grid grid-cols-2 gap-4">
-            <Field>
-              <FieldLabel htmlFor={`${id}-project`}>Project</FieldLabel>
-              <Select value={projectId} onValueChange={setProjectId}>
-                <SelectTrigger id={`${id}-project`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value={GENERAL}>
-                    <InboxIcon className="text-muted-foreground" />
-                    General
+          <Field>
+            <FieldLabel htmlFor={`${id}-project`}>Project</FieldLabel>
+            <Select value={projectId} onValueChange={setProjectId}>
+              <SelectTrigger id={`${id}-project`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem value={GENERAL}>
+                  <InboxIcon className="text-muted-foreground" />
+                  General
+                </SelectItem>
+                {projectOptions.length > 0 && <SelectSeparator />}
+                {projectOptions.map((project) => (
+                  <SelectItem key={project.id} value={project.id}>
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: project.colorHex }} />
+                    {project.name}
                   </SelectItem>
-                  {projectOptions.length > 0 && <SelectSeparator />}
-                  {projectOptions.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: project.colorHex }} />
-                      {project.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
+          <div className="grid grid-cols-2 gap-4">
             <Field data-invalid={errors.durationMinutes ? true : undefined}>
               <FieldLabel htmlFor={`${id}-duration`}>Time</FieldLabel>
               <Input
@@ -179,31 +175,7 @@ function WorkLogForm({ log, today, onSaved }: { log: DayLog; today: string; onSa
                   <FieldDescription>= {formatDuration(minutes)}</FieldDescription>
                 ) : null)}
             </Field>
-          </div>
 
-          <div className="grid grid-cols-[1fr_auto] items-end gap-4">
-            <Field>
-              <FieldLabel id={`${id}-status`}>Status</FieldLabel>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                spacing={0}
-                value={status}
-                onValueChange={(value) => value && setStatus(value as TaskStatus)}
-                aria-labelledby={`${id}-status`}
-                className="w-full"
-              >
-                {TASK_STATUSES.map((value) => {
-                  const Icon = STATUS_ICONS[value];
-                  return (
-                    <ToggleGroupItem key={value} value={value} className="flex-1" aria-label={STATUS_LABELS[value]}>
-                      <Icon />
-                      <span className="hidden sm:inline">{STATUS_LABELS[value]}</span>
-                    </ToggleGroupItem>
-                  );
-                })}
-              </ToggleGroup>
-            </Field>
             <Field>
               <FieldLabel htmlFor={`${id}-date`}>Day</FieldLabel>
               <DatePicker id={`${id}-date`} value={workDate} today={today} onChange={setWorkDate} variant="outline" />

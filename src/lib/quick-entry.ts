@@ -1,15 +1,14 @@
 /**
- * Parser for the quick entry box: "Fix invoice export @client-portal #1h30m !todo".
+ * Parser for the quick entry box: "Fix invoice export @client-portal #1h30m".
  *
  *   @handle   assigns a project (exact handle, or an unambiguous prefix)
  *   #duration logs time: 45m, 1h, 1.5h, 1h30m, 1h30, 1:30 (a unit is required,
  *             so issue references like #123 stay in the title)
- *   !status   !todo, !wip / !doing, !done
  *
  * Unrecognised tokens stay in the title untouched.
  */
 import { projectSlug } from "@/lib/projects";
-import { MAX_DURATION_MINUTES, type TaskStatus } from "@/lib/work-logs";
+import { MAX_DURATION_MINUTES } from "@/lib/work-logs";
 
 export type QuickEntryProject = { id: string; name: string; colorHex: string };
 
@@ -17,15 +16,7 @@ export type ParsedQuickEntry = {
   title: string;
   project: QuickEntryProject | null;
   durationMinutes: number | null;
-  status: TaskStatus | null;
   unknownHandles: string[];
-};
-
-const STATUS_TOKENS: Record<string, TaskStatus> = {
-  "!todo": "TODO",
-  "!wip": "IN_PROGRESS",
-  "!doing": "IN_PROGRESS",
-  "!done": "DONE",
 };
 
 const HANDLE_RE = /^[\p{L}\p{M}\p{N}_-]+$/u;
@@ -75,7 +66,6 @@ export function parseQuickEntry(input: string, projects: readonly QuickEntryProj
   const unknownHandles: string[] = [];
   let project: QuickEntryProject | null = null;
   let durationMinutes: number | null = null;
-  let status: TaskStatus | null = null;
 
   for (const word of input.split(/\s+/).filter(Boolean)) {
     const bare = word.replace(TRAILING_PUNCTUATION_RE, "");
@@ -94,15 +84,12 @@ export function parseQuickEntry(input: string, projects: readonly QuickEntryProj
         durationMinutes = minutes;
         continue;
       }
-    } else if (status === null && STATUS_TOKENS[word.toLowerCase()]) {
-      status = STATUS_TOKENS[word.toLowerCase()];
-      continue;
     }
 
     titleWords.push(word);
   }
 
-  return { title: titleWords.join(" "), project, durationMinutes, status, unknownHandles };
+  return { title: titleWords.join(" "), project, durationMinutes, unknownHandles };
 }
 
 export type CaretToken = { kind: "project" | "duration"; query: string; start: number; end: number };
@@ -163,13 +150,4 @@ export function setToken(
   if (index === -1) words.push(token);
   else words[index] = token;
   return `${words.join(" ")} `;
-}
-
-/** Removes any !status tokens so the status picker can take over. */
-export function stripStatusTokens(text: string): string {
-  return text
-    .split(/(\s+)/)
-    .filter((part) => !STATUS_TOKENS[part.toLowerCase()])
-    .join("")
-    .replace(/\s{2,}/g, " ");
 }

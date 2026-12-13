@@ -13,7 +13,6 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const workCategoryEnum = pgEnum("work_category", ["PROJECT", "GENERAL"]);
-export const taskStatusEnum = pgEnum("task_status", ["TODO", "IN_PROGRESS", "DONE"]);
 export const backupProviderEnum = pgEnum("backup_provider", ["NONE", "GITHUB", "S3", "GCS"]);
 
 export const users = pgTable("users", {
@@ -137,7 +136,6 @@ export const workLogs = pgTable(
     category: workCategoryEnum("category").notNull(),
     title: text("title").notNull(),
     notes: text("notes"),
-    status: taskStatusEnum("status").default("DONE").notNull(),
     durationMinutes: integer("duration_minutes").default(0).notNull(),
     // The calendar day in the user's timezone, as 'YYYY-MM-DD'.
     workDate: date("work_date", { mode: "string" }).notNull(),
@@ -191,5 +189,4 @@ export type WorkLog = typeof workLogs.$inferSelect;
 export type NewWorkLog = typeof workLogs.$inferInsert;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type WorkCategory = (typeof workCategoryEnum.enumValues)[number];
-export type TaskStatus = (typeof taskStatusEnum.enumValues)[number];
 export type BackupProvider = (typeof backupProviderEnum.enumValues)[number];

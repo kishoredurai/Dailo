@@ -62,7 +62,7 @@ export function ReminderSettings({ lastReminderSentAt, hasChannels, ...initial }
     <Card>
       <CardHeader>
         <CardTitle>Daily reminder</CardTitle>
-        <CardDescription>A nudge on days you haven&apos;t logged any work. To-do items don&apos;t count as logged.</CardDescription>
+        <CardDescription>A nudge on days you haven&apos;t logged any work.</CardDescription>
       </CardHeader>
       <CardContent>
         <FieldGroup>

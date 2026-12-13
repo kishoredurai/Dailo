@@ -14,30 +14,24 @@ import { useQuickEntry } from "@/components/quick-entry-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Progress } from "@/components/ui/progress";
 import { useArrowNavigation } from "@/hooks/use-arrow-navigation";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { createWorkLog, deleteWorkLog, setWorkLogStatus } from "@/lib/actions/work-logs";
+import { createWorkLog, deleteWorkLog } from "@/lib/actions/work-logs";
 import { addDays, formatDateKey, relativeDayLabel } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { isPlainClick } from "@/lib/events";
 import type { DayTotal } from "@/lib/queries/work-logs";
 import { dayHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { type DayLog, type DaySummary, groupDayLogs, summarizeLogs, type TaskStatus, toggledStatus } from "@/lib/work-logs";
+import { type DayLog, type DaySummary, groupDayLogs, summarizeLogs } from "@/lib/work-logs";
 
-type Change =
-  | { type: "add"; log: ViewLog }
-  | { type: "status"; id: string; status: TaskStatus }
-  | { type: "remove"; id: string };
+type Change = { type: "add"; log: ViewLog } | { type: "remove"; id: string };
 
 function applyChange(logs: ViewLog[], change: Change): ViewLog[] {
   switch (change.type) {
     case "add":
       // Once the server list includes the entry, the optimistic copy must not duplicate it.
       return logs.some((log) => log.id === change.log.id) ? logs : [...logs, change.log];
-    case "status":
-      return logs.map((log) => (log.id === change.id ? { ...log, status: change.status } : log));
     case "remove":
       return logs.filter((log) => log.id !== change.id);
   }
@@ -101,15 +95,6 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
     today: () => navigate(today),
   });
 
-  function changeStatus(log: ViewLog, status: TaskStatus) {
-    if (log.status === status) return;
-    startTransition(async () => {
-      applyOptimistic({ type: "status", id: log.id, status });
-      const result = await setWorkLogStatus(log.id, status).catch(() => null);
-      if (!result?.ok) toast.error(result?.error ?? "Couldn't update that entry. Please try again.");
-    });
-  }
-
   function restore(log: ViewLog) {
     startTransition(async () => {
       if (log.workDate === dateRef.current) applyOptimistic({ type: "add", log: { ...log, pending: true } });
@@ -117,7 +102,6 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
         title: log.title,
         notes: log.notes,
         projectId: log.project?.id ?? null,
-        status: log.status,
         durationMinutes: log.durationMinutes,
         workDate: log.workDate,
       };
@@ -195,7 +179,7 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
           aria-busy={navigating}
           className={cn("flex flex-col gap-5 transition-opacity", navigating && "pointer-events-none opacity-50")}
         >
-          {summary.total === 0 ? (
+          {summary.entryCount === 0 ? (
             <Empty className="rounded-2xl border border-dashed py-14">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -256,10 +240,8 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
                               <WorkLogItem
                                 key={log.id}
                                 log={log}
-                                swipeEnabled={swipeEnabled}
-                                onToggle={() => changeStatus(log, toggledStatus(log.status))}
-                                onStatusChange={(status) => changeStatus(log, status)}
-                                onEdit={() => {
+                              swipeEnabled={swipeEnabled}
+                              onEdit={() => {
                                   setEditing(log);
                                   setEditOpen(true);
                                 }}
@@ -284,7 +266,7 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
                   Add to {dayName}
                 </button>
                 {swipeEnabled && (
-                  <p className="text-xs text-muted-foreground">Swipe an entry right to complete it, left to delete it.</p>
+                  <p className="text-xs text-muted-foreground">Swipe an entry left to delete it.</p>
                 )}
               </motion.div>
             </>
@@ -322,16 +304,13 @@ function DayArrow({ date, today, label, onNavigate, children }: DayArrowProps) {
 }
 
 function DaySummaryCard({ summary }: { summary: DaySummary }) {
-  const progress = summary.total ? (summary.doneCount / summary.total) * 100 : 0;
-
   return (
     <section aria-label="Day summary" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
       <dl className="grid grid-cols-3 gap-3">
         <SummaryStat label="Logged" value={formatDuration(summary.loggedMinutes)} />
-        <SummaryStat label="Planned" value={summary.plannedMinutes ? formatDuration(summary.plannedMinutes) : "–"} />
-        <SummaryStat label="Done" value={`${summary.doneCount} of ${summary.total}`} />
+        <SummaryStat label="Entries" value={String(summary.entryCount)} />
+        <SummaryStat label="Projects" value={String(summary.projectCount)} />
       </dl>
-      <Progress value={progress} className="mt-4" aria-label="Entries done" />
     </section>
   );
 }

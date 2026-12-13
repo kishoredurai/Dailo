@@ -3,9 +3,9 @@ import { refresh } from "next/cache";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { workLogs } from "@/db/schema";
-import { createWorkLog, deleteWorkLog, setWorkLogStatus, updateWorkLog } from "@/lib/actions/work-logs";
+import { createWorkLog, deleteWorkLog, updateWorkLog } from "@/lib/actions/work-logs";
 import type { CurrentUser } from "@/lib/session";
-import type { TaskStatus, WorkLogInput } from "@/lib/work-logs";
+import type { WorkLogInput } from "@/lib/work-logs";
 import * as factories from "@/test/factories";
 import { signInAs } from "@/test/session";
 
@@ -15,7 +15,6 @@ const entry = {
   title: "Fix login redirect",
   notes: null,
   projectId: null,
-  status: "DONE",
   durationMinutes: 45,
   workDate: "2026-12-13",
 } satisfies WorkLogInput;
@@ -45,7 +44,6 @@ describe("createWorkLog", () => {
       category: "GENERAL",
       projectId: null,
       title: "Fix login redirect",
-      status: "DONE",
       durationMinutes: 45,
       workDate: "2026-12-13",
     });
@@ -138,29 +136,6 @@ describe("updateWorkLog", () => {
 
     expect(await updateWorkLog(bobsLog.id, { ...entry, title: "Edited" })).toEqual({ ok: false, error: NOT_FOUND });
     expect(await findLog(bobsLog.id)).toMatchObject({ title: "Bob's work" });
-  });
-});
-
-describe("setWorkLogStatus", () => {
-  it("changes the status", async () => {
-    const log = await factories.createWorkLog(alice.id, { status: "TODO" });
-
-    expect((await setWorkLogStatus(log.id, "IN_PROGRESS")).ok).toBe(true);
-    expect(await findLog(log.id)).toMatchObject({ status: "IN_PROGRESS" });
-  });
-
-  it("rejects unknown statuses", async () => {
-    const log = await factories.createWorkLog(alice.id, { status: "TODO" });
-
-    expect((await setWorkLogStatus(log.id, "BLOCKED" as TaskStatus)).ok).toBe(false);
-    expect(await findLog(log.id)).toMatchObject({ status: "TODO" });
-  });
-
-  it("cannot change another user's entry", async () => {
-    const bobsLog = await factories.createWorkLog(bob.id, { status: "TODO" });
-
-    expect(await setWorkLogStatus(bobsLog.id, "DONE")).toEqual({ ok: false, error: NOT_FOUND });
-    expect(await findLog(bobsLog.id)).toMatchObject({ status: "TODO" });
   });
 });
 

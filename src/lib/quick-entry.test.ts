@@ -5,7 +5,6 @@ import {
   parseQuickEntry,
   replaceToken,
   setToken,
-  stripStatusTokens,
   suggestProjects,
   tokenAtCaret,
 } from "@/lib/quick-entry";
@@ -66,12 +65,11 @@ describe("matchProject", () => {
 });
 
 describe("parseQuickEntry", () => {
-  it("extracts project, duration and status and keeps the rest as the title", () => {
-    expect(parseQuickEntry("Fix invoice export @client-portal #1h30m !todo", projects)).toEqual({
+  it("extracts project and duration and keeps the rest as the title", () => {
+    expect(parseQuickEntry("Fix invoice export @client-portal #1h30m", projects)).toEqual({
       title: "Fix invoice export",
       project: projects[0],
       durationMinutes: 90,
-      status: "TODO",
       unknownHandles: [],
     });
   });
@@ -81,7 +79,6 @@ describe("parseQuickEntry", () => {
     expect(parsed.project).toBeNull();
     expect(parsed.title).toBe("Team standup");
     expect(parsed.durationMinutes).toBe(15);
-    expect(parsed.status).toBeNull();
   });
 
   it("works with tokens anywhere in the text", () => {
@@ -118,10 +115,8 @@ describe("parseQuickEntry", () => {
     expect(parsed.project).toBeNull();
   });
 
-  it("recognises status aliases case-insensitively", () => {
-    expect(parseQuickEntry("Draft spec !WIP", projects).status).toBe("IN_PROGRESS");
-    expect(parseQuickEntry("Draft spec !doing", projects).status).toBe("IN_PROGRESS");
-    expect(parseQuickEntry("Draft spec !done", projects).status).toBe("DONE");
+  it("keeps words like !todo as plain text", () => {
+    expect(parseQuickEntry("Draft spec !todo", projects).title).toBe("Draft spec !todo");
   });
 
   it("collapses extra whitespace", () => {
@@ -193,11 +188,5 @@ describe("setToken", () => {
     expect(setToken("Pair with @alice", "project", "@client-portal", projects)).toBe(
       "Pair with @alice @client-portal ",
     );
-  });
-});
-
-describe("stripStatusTokens", () => {
-  it("removes status tokens and keeps the rest", () => {
-    expect(stripStatusTokens("Draft spec !todo @client-portal")).toBe("Draft spec @client-portal");
   });
 });

@@ -8,7 +8,7 @@ import { isUniqueViolation } from "@/db/errors";
 import { projects, workLogs } from "@/db/schema";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
 import { requireUser } from "@/lib/session";
-import { TASK_STATUSES, type TaskStatus, type WorkLogInput, workLogInputSchema } from "@/lib/work-logs";
+import { type WorkLogInput, workLogInputSchema } from "@/lib/work-logs";
 
 const idSchema = z.uuid();
 const NOT_FOUND = "That entry no longer exists.";
@@ -66,20 +66,6 @@ export async function updateWorkLog(id: string, input: WorkLogInput): Promise<Ac
   const updated = await db
     .update(workLogs)
     .set(toRow(parsed.data))
-    .where(and(eq(workLogs.id, id), eq(workLogs.userId, user.id)))
-    .returning({ id: workLogs.id });
-  if (updated.length === 0) return fail(NOT_FOUND);
-  refresh();
-  return ok();
-}
-
-export async function setWorkLogStatus(id: string, status: TaskStatus): Promise<ActionResult> {
-  const user = await requireUser();
-  if (!idSchema.safeParse(id).success || !TASK_STATUSES.includes(status)) return fail(INVALID);
-
-  const updated = await db
-    .update(workLogs)
-    .set({ status })
     .where(and(eq(workLogs.id, id), eq(workLogs.userId, user.id)))
     .returning({ id: workLogs.id });
   if (updated.length === 0) return fail(NOT_FOUND);

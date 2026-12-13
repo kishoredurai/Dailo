@@ -2,10 +2,10 @@ import "server-only";
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { projects, workLogs } from "@/db/schema";
-import { sumLoggedMinutes, sumPlannedMinutes } from "@/lib/queries/sql";
+import { sumLoggedMinutes } from "@/lib/queries/sql";
 import type { DayLog } from "@/lib/work-logs";
 
-export type DayTotal = { workDate: string; loggedMinutes: number; plannedMinutes: number; count: number };
+export type DayTotal = { workDate: string; loggedMinutes: number; count: number };
 
 /** Entries dated within [from, to], by day and then in the order they were added. */
 export async function listLogsInRange(userId: string, from: string, to: string): Promise<DayLog[]> {
@@ -14,7 +14,6 @@ export async function listLogsInRange(userId: string, from: string, to: string):
       id: workLogs.id,
       title: workLogs.title,
       notes: workLogs.notes,
-      status: workLogs.status,
       durationMinutes: workLogs.durationMinutes,
       workDate: workLogs.workDate,
       projectId: projects.id,
@@ -46,7 +45,6 @@ export async function listDayTotals(userId: string, from: string, to: string): P
     .select({
       workDate: workLogs.workDate,
       loggedMinutes: sumLoggedMinutes(),
-      plannedMinutes: sumPlannedMinutes(),
       count: sql<number>`count(*)::int`,
     })
     .from(workLogs)

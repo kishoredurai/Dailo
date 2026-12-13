@@ -2,7 +2,7 @@ import { z } from "zod";
 import { addDays, isoWeekKey, startOfIsoWeek } from "@/lib/dates";
 import { projectInputSchema } from "@/lib/projects";
 import { buildWeeklyMatrix, rollupEntries, weeklyMarkdown } from "@/lib/weekly";
-import { type DayLog, type TaskStatus, workLogInputSchema } from "@/lib/work-logs";
+import { type DayLog, workLogInputSchema } from "@/lib/work-logs";
 
 export const BACKUP_FORMAT = "dailo-backup";
 export const BACKUP_VERSION = 1;
@@ -14,7 +14,6 @@ export type BackupEntry = {
   projectId: string | null;
   title: string;
   notes: string | null;
-  status: TaskStatus;
   durationMinutes: number;
   workDate: string;
   createdAt: string;
@@ -56,7 +55,6 @@ export function createBackupBundle(document: BackupDocument, date: string): Back
           id: entry.id,
           title: entry.title,
           notes: entry.notes,
-          status: entry.status,
           durationMinutes: entry.durationMinutes,
           workDate: entry.workDate,
           project: project ? { id: project.id, name: project.name, colorHex: project.colorHex, isArchived: project.isArchived } : null,
@@ -87,6 +85,7 @@ const backupDocumentSchema = z.object({
       }),
     )
     .max(5_000),
+  // Older backups also carry a `status` per entry, which zod drops: every entry is logged work now.
   entries: z
     .array(workLogInputSchema.extend({ id: z.uuid(), createdAt: isoDateTime.optional() }))
     .max(100_000),

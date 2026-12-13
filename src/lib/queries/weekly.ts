@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { projects, workLogs } from "@/db/schema";
-import { sumLoggedMinutes, sumPlannedMinutes } from "@/lib/queries/sql";
+import { sumLoggedMinutes } from "@/lib/queries/sql";
 import type { WeeklyRollupCell } from "@/lib/weekly";
 
 /** Minutes per (project, day) in [from, to]; entries without a project roll up as general work. */
@@ -15,7 +15,6 @@ export async function weeklyRollup(userId: string, from: string, to: string): Pr
       projectArchived: projects.isArchived,
       workDate: workLogs.workDate,
       loggedMinutes: sumLoggedMinutes(),
-      plannedMinutes: sumPlannedMinutes(),
       count: sql<number>`count(*)::int`,
     })
     .from(workLogs)

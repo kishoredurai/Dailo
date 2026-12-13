@@ -13,7 +13,6 @@ function entry(overrides: Partial<DayLog>): DayLog {
     id: `log-${sequence}`,
     title: `Entry ${sequence}`,
     notes: null,
-    status: "DONE",
     durationMinutes: 30,
     workDate: WEEK_START,
     project: null,
@@ -31,26 +30,17 @@ const entries = [
     notes: "Customer: ACME\nShipped in v2.3",
   }),
   entry({ title: "Team standup", durationMinutes: 15, workDate: "2026-12-11" }),
-  entry({ project: tools, title: "Upgrade CI runners", durationMinutes: 45, workDate: "2026-12-12", status: "IN_PROGRESS" }),
-  entry({ project: portal, title: "Plan Q1 roadmap", durationMinutes: 60, workDate: "2026-12-13", status: "TODO" }),
+  entry({ project: tools, title: "Upgrade CI runners", durationMinutes: 45, workDate: "2026-12-12" }),
+  entry({ project: portal, title: "Plan Q1 roadmap", durationMinutes: 0, workDate: "2026-12-13" }),
 ];
 
 describe("rollupEntries", () => {
-  it("sums logged and planned minutes per project and day", () => {
-    const cells = rollupEntries([
-      ...entries,
-      entry({ project: portal, durationMinutes: 30, workDate: "2026-12-07", status: "IN_PROGRESS" }),
-    ]);
+  it("sums minutes and counts entries per project and day", () => {
+    const cells = rollupEntries([...entries, entry({ project: portal, durationMinutes: 30, workDate: "2026-12-07" })]);
 
-    expect(cells).toContainEqual({
-      project: portal,
-      workDate: "2026-12-07",
-      loggedMinutes: 180,
-      plannedMinutes: 0,
-      count: 2,
-    });
-    expect(cells).toContainEqual({ project: portal, workDate: "2026-12-13", loggedMinutes: 0, plannedMinutes: 60, count: 1 });
-    expect(cells).toContainEqual({ project: null, workDate: "2026-12-11", loggedMinutes: 15, plannedMinutes: 0, count: 1 });
+    expect(cells).toContainEqual({ project: portal, workDate: "2026-12-07", loggedMinutes: 180, count: 2 });
+    expect(cells).toContainEqual({ project: portal, workDate: "2026-12-13", loggedMinutes: 0, count: 1 });
+    expect(cells).toContainEqual({ project: null, workDate: "2026-12-11", loggedMinutes: 15, count: 1 });
   });
 });
 
@@ -71,11 +61,10 @@ describe("buildWeeklyMatrix", () => {
     expect(matrix.rows[0]).toMatchObject({
       minutesByDay: [150, 0, 0, 0, 90, 0, 0],
       totalMinutes: 240,
-      plannedMinutes: 60,
       entryCount: 3,
     });
     expect(matrix.dayTotals).toEqual([150, 0, 0, 0, 105, 45, 0]);
-    expect(matrix).toMatchObject({ totalMinutes: 300, plannedMinutes: 60, entryCount: 5 });
+    expect(matrix).toMatchObject({ totalMinutes: 300, entryCount: 5 });
   });
 
   it("ignores cells outside the week", () => {
@@ -94,7 +83,7 @@ describe("weeklyMarkdown", () => {
       [
         "# Week 50 · Dec 7 – 13, 2026",
         "",
-        "**Logged:** 5h · **Entries:** 5 · **Planned:** 1h",
+        "**Logged:** 5h · **Entries:** 5",
         "",
         "| Project | Mon 7 | Tue 8 | Wed 9 | Thu 10 | Fri 11 | Sat 12 | Sun 13 | Total |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -105,19 +94,19 @@ describe("weeklyMarkdown", () => {
         "",
         "## Client Portal (4h)",
         "",
-        "- [x] Mon, Dec 7: Build login page (2h 30m)",
-        "- [x] Fri, Dec 11: Fix invoice export bug (1h 30m)",
+        "- Mon, Dec 7: Build login page (2h 30m)",
+        "- Fri, Dec 11: Fix invoice export bug (1h 30m)",
         "  > Customer: ACME",
         "  > Shipped in v2.3",
-        "- [ ] Sun, Dec 13: Plan Q1 roadmap (~1h, to do)",
+        "- Sun, Dec 13: Plan Q1 roadmap",
         "",
         "## Internal Tools (45m)",
         "",
-        "- [ ] Sat, Dec 12: Upgrade CI runners (45m, in progress)",
+        "- Sat, Dec 12: Upgrade CI runners (45m)",
         "",
         "## General (15m)",
         "",
-        "- [x] Fri, Dec 11: Team standup (15m)",
+        "- Fri, Dec 11: Team standup (15m)",
         "",
       ].join("\n"),
     );

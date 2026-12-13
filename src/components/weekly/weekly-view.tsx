@@ -145,11 +145,7 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, markdow
                   value={matrix.dayTotals[busiest] ? formatDateKey(matrix.days[busiest], { weekday: "long" }) : "–"}
                   hint={matrix.dayTotals[busiest] ? formatDuration(matrix.dayTotals[busiest]) : undefined}
                 />
-                <Stat
-                  label="Planned"
-                  value={matrix.plannedMinutes ? formatDuration(matrix.plannedMinutes) : "–"}
-                  hint={matrix.plannedMinutes ? "still to do" : undefined}
-                />
+                <Stat label="Entries" value={String(matrix.entryCount)} hint={projectCountLabel(matrix)} />
               </dl>
 
               <Distribution matrix={matrix} />
@@ -203,6 +199,11 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
       {hint && <dd className="truncate text-xs text-muted-foreground">{hint}</dd>}
     </div>
   );
+}
+
+function projectCountLabel(matrix: Matrix) {
+  const count = matrix.rows.filter((row) => row.project).length;
+  return count ? `across ${count} ${count === 1 ? "project" : "projects"}` : "general work only";
 }
 
 function Distribution({ matrix }: { matrix: Matrix }) {

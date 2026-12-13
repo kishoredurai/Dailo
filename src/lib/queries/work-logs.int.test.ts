@@ -34,19 +34,19 @@ describe("listDayLogs", () => {
 });
 
 describe("listDayTotals", () => {
-  it("totals logged and planned time per day within the range", async () => {
+  it("totals logged time per day within the range", async () => {
     const alice = await factories.createUser();
     const bob = await factories.createUser();
-    await factories.createWorkLog(alice.id, { workDate: "2026-12-07", durationMinutes: 90, status: "DONE" });
-    await factories.createWorkLog(alice.id, { workDate: "2026-12-07", durationMinutes: 30, status: "IN_PROGRESS" });
-    await factories.createWorkLog(alice.id, { workDate: "2026-12-07", durationMinutes: 60, status: "TODO" });
+    await factories.createWorkLog(alice.id, { workDate: "2026-12-07", durationMinutes: 90 });
+    await factories.createWorkLog(alice.id, { workDate: "2026-12-07", durationMinutes: 30 });
+    await factories.createWorkLog(alice.id, { workDate: "2026-12-07", durationMinutes: 60 });
     await factories.createWorkLog(alice.id, { workDate: "2026-12-13", durationMinutes: 15 });
     await factories.createWorkLog(alice.id, { workDate: "2026-12-14", durationMinutes: 999 });
     await factories.createWorkLog(bob.id, { workDate: "2026-12-07", durationMinutes: 999 });
 
     expect(await listDayTotals(alice.id, "2026-12-07", "2026-12-13")).toEqual([
-      { workDate: "2026-12-07", loggedMinutes: 120, plannedMinutes: 60, count: 3 },
-      { workDate: "2026-12-13", loggedMinutes: 15, plannedMinutes: 0, count: 1 },
+      { workDate: "2026-12-07", loggedMinutes: 180, count: 3 },
+      { workDate: "2026-12-13", loggedMinutes: 15, count: 1 },
     ]);
   });
 });

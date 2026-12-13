@@ -16,8 +16,8 @@ describe("weeklyRollup", () => {
     const legacy = await factories.createProject(alice.id, { name: "Legacy", isArchived: true });
     const log = (overrides: Parameters<typeof factories.createWorkLog>[1]) => factories.createWorkLog(alice.id, overrides);
     await log({ projectId: portal.id, workDate: "2026-12-07", durationMinutes: 150 });
-    await log({ projectId: portal.id, workDate: "2026-12-07", durationMinutes: 30, status: "IN_PROGRESS" });
-    await log({ projectId: portal.id, workDate: "2026-12-13", durationMinutes: 60, status: "TODO" });
+    await log({ projectId: portal.id, workDate: "2026-12-07", durationMinutes: 30 });
+    await log({ projectId: portal.id, workDate: "2026-12-13", durationMinutes: 60 });
     await log({ projectId: legacy.id, workDate: "2026-12-09", durationMinutes: 20 });
     await log({ workDate: "2026-12-11", durationMinutes: 15 });
     await log({ workDate: "2026-12-14", durationMinutes: 999 });
@@ -30,7 +30,6 @@ describe("weeklyRollup", () => {
       project: { id: portal.id, name: "Client Portal", colorHex: portal.colorHex, isArchived: false },
       workDate: "2026-12-07",
       loggedMinutes: 180,
-      plannedMinutes: 0,
       count: 2,
     });
     expect(cells).toHaveLength(4);
@@ -44,7 +43,7 @@ describe("weeklyRollup", () => {
     await factories.createWorkLog(alice.id, { projectId: bobsProject.id, workDate: "2026-12-08", durationMinutes: 30 });
 
     expect(await weeklyRollup(alice.id, "2026-12-07", "2026-12-13")).toEqual([
-      { project: null, workDate: "2026-12-08", loggedMinutes: 30, plannedMinutes: 0, count: 1 },
+      { project: null, workDate: "2026-12-08", loggedMinutes: 30, count: 1 },
     ]);
   });
 });

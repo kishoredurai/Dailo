@@ -3,27 +3,27 @@ import { listActiveProjects, listProjectsWithStats } from "@/lib/queries/project
 import * as factories from "@/test/factories";
 
 describe("listProjectsWithStats", () => {
-  it("totals logged time per project and leaves planned TODO time out", async () => {
+  it("totals logged time per project for the week and overall", async () => {
     const alice = await factories.createUser();
     const portal = await factories.createProject(alice.id, { name: "Client Portal" });
     const legacy = await factories.createProject(alice.id, { name: "legacy", isArchived: true });
     const beta = await factories.createProject(alice.id, { name: "Beta" });
     const log = (overrides: Parameters<typeof factories.createWorkLog>[1]) =>
       factories.createWorkLog(alice.id, { projectId: portal.id, ...overrides });
-    await log({ durationMinutes: 30, workDate: "2026-12-01", status: "DONE" });
-    await log({ durationMinutes: 150, workDate: "2026-12-07", status: "DONE" });
-    await log({ durationMinutes: 90, workDate: "2026-12-11", status: "IN_PROGRESS" });
-    await log({ durationMinutes: 60, workDate: "2026-12-13", status: "TODO" });
+    await log({ durationMinutes: 30, workDate: "2026-12-01" });
+    await log({ durationMinutes: 150, workDate: "2026-12-07" });
+    await log({ durationMinutes: 90, workDate: "2026-12-11" });
+    await log({ durationMinutes: 60, workDate: "2026-12-13" });
     await factories.createWorkLog(alice.id, { projectId: legacy.id, durationMinutes: 240, workDate: "2026-11-20" });
 
     const stats = await listProjectsWithStats(alice.id, "2026-12-07");
 
     expect(stats.map((project) => project.name)).toEqual(["Beta", "Client Portal", "legacy"]);
     expect(stats.find((project) => project.id === portal.id)).toMatchObject({
-      weekMinutes: 240,
-      totalMinutes: 270,
+      weekMinutes: 300,
+      totalMinutes: 330,
       logCount: 4,
-      lastWorkedOn: "2026-12-11",
+      lastWorkedOn: "2026-12-13",
       isArchived: false,
     });
     expect(stats.find((project) => project.id === legacy.id)).toMatchObject({

@@ -6,31 +6,21 @@ import { startTransition, Suspense, use, useEffect, useId, useMemo, useRef, useS
 import { toast } from "sonner";
 import { DatePicker } from "@/components/date-picker";
 import { type OptimisticLog, useQuickEntry } from "@/components/quick-entry-provider";
-import { STATUS_ICONS } from "@/components/status-icon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { createWorkLog, deleteWorkLog } from "@/lib/actions/work-logs";
 import { relativeDayLabel, todayKey } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { randomId } from "@/lib/ids";
 import { projectSlug } from "@/lib/projects";
-import {
-  parseDuration,
-  parseQuickEntry,
-  replaceToken,
-  setToken,
-  stripStatusTokens,
-  suggestProjects,
-  tokenAtCaret,
-} from "@/lib/quick-entry";
+import { parseDuration, parseQuickEntry, replaceToken, setToken, suggestProjects, tokenAtCaret } from "@/lib/quick-entry";
 import { cn } from "@/lib/utils";
-import { STATUS_LABELS, type TaskStatus, type WorkLogInput } from "@/lib/work-logs";
+import type { WorkLogInput } from "@/lib/work-logs";
 
 const DURATION_PRESETS = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h", "4h"];
 const MOBILE_DURATIONS = ["15m", "30m", "1h", "2h", "4h"];
@@ -108,7 +98,6 @@ function QuickEntryForm({
   const [text, setText] = useState(initialText);
   const [caret, setCaret] = useState(initialText.length);
   const [date, setDate] = useState(initialDate ?? today);
-  const [statusChoice, setStatusChoice] = useState<TaskStatus>("DONE");
   const [notes, setNotes] = useState("");
   const [showNotes, setShowNotes] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -116,7 +105,6 @@ function QuickEntryForm({
   const [error, setError] = useState<string | null>(null);
 
   const parsed = useMemo(() => parseQuickEntry(text, projects), [text, projects]);
-  const status = parsed.status ?? statusChoice;
   const token = tokenAtCaret(text, caret);
   const tokenKind = token?.kind;
   const tokenQuery = token?.query ?? "";
@@ -204,7 +192,6 @@ function QuickEntryForm({
       title: parsed.title,
       notes: notes.trim() || null,
       projectId: parsed.project?.id ?? null,
-      status,
       durationMinutes: parsed.durationMinutes ?? 0,
       workDate: date,
     };
@@ -212,7 +199,6 @@ function QuickEntryForm({
       id: randomId(),
       title: parsed.title,
       notes: input.notes ?? null,
-      status,
       durationMinutes: input.durationMinutes,
       workDate: date,
       project: parsed.project,
@@ -359,27 +345,6 @@ function QuickEntryForm({
         </span>
 
         <div className="ml-auto flex items-center gap-1">
-          <ToggleGroup
-            type="single"
-            size="sm"
-            value={status}
-            onValueChange={(value) => {
-              if (!value) return;
-              setStatusChoice(value as TaskStatus);
-              if (parsed.status) updateText(stripStatusTokens(text));
-            }}
-            aria-label="Status"
-          >
-            {(["DONE", "IN_PROGRESS", "TODO"] as const).map((value) => {
-              const Icon = STATUS_ICONS[value];
-              return (
-                <ToggleGroupItem key={value} value={value} aria-label={STATUS_LABELS[value]} title={STATUS_LABELS[value]}>
-                  <Icon />
-                  <span className="sr-only sm:not-sr-only">{STATUS_LABELS[value]}</span>
-                </ToggleGroupItem>
-              );
-            })}
-          </ToggleGroup>
           <DatePicker value={date} today={today} onChange={setDate} />
         </div>
       </div>

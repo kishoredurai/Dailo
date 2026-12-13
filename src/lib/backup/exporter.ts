@@ -35,7 +35,6 @@ export async function exportUserData(userId: string, now: Date = new Date()): Pr
         projectId: workLogs.projectId,
         title: workLogs.title,
         notes: workLogs.notes,
-        status: workLogs.status,
         durationMinutes: workLogs.durationMinutes,
         workDate: workLogs.workDate,
         createdAt: workLogs.createdAt,

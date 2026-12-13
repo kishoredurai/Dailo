@@ -24,7 +24,7 @@ export async function listProjectsWithStats(userId: string, weekStart: string): 
       weekMinutes: sumLoggedMinutes(gte(workLogs.workDate, weekStart)),
       totalMinutes: sumLoggedMinutes(),
       logCount: sql<number>`count(${workLogs.id})::int`,
-      lastWorkedOn: sql<string | null>`(max(${workLogs.workDate}) filter (where ${workLogs.status} <> 'TODO'))::text`,
+      lastWorkedOn: sql<string | null>`max(${workLogs.workDate})::text`,
     })
     .from(projects)
     .leftJoin(workLogs, and(eq(workLogs.projectId, projects.id), eq(workLogs.userId, userId)))

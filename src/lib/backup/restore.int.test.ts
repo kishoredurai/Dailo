@@ -22,7 +22,6 @@ const entry = (overrides: Partial<RestorableBackup["entries"][number]>): Restora
   projectId: null,
   title: "Restored work",
   notes: null,
-  status: "DONE",
   durationMinutes: 30,
   workDate: "2026-12-10",
   ...overrides,
@@ -34,7 +33,7 @@ describe("restoreBackup", () => {
     const portal = await factories.createProject(alice.id, { name: "Client Portal", colorHex: "#6366f1" });
     await factories.createProject(alice.id, { name: "Old Site", isArchived: true });
     await factories.createWorkLog(alice.id, { projectId: portal.id, title: "Auth", workDate: "2026-12-08", durationMinutes: 90 });
-    await factories.createWorkLog(alice.id, { title: "Standup", notes: "Daily sync", status: "IN_PROGRESS", workDate: "2026-12-09" });
+    await factories.createWorkLog(alice.id, { title: "Standup", notes: "Daily sync", workDate: "2026-12-09" });
     const alicesEntries = await entriesOf(alice.id);
     const bob = await factories.createUser();
 
@@ -48,7 +47,7 @@ describe("restoreBackup", () => {
     expect(bobsProjects.map((project) => project.id)).not.toContain(portal.id);
     expect(await entriesOf(bob.id)).toEqual([
       expect.objectContaining({ title: "Auth", projectId: bobsProjects[0].id, category: "PROJECT", durationMinutes: 90, workDate: "2026-12-08" }),
-      expect.objectContaining({ title: "Standup", projectId: null, category: "GENERAL", notes: "Daily sync", status: "IN_PROGRESS" }),
+      expect.objectContaining({ title: "Standup", projectId: null, category: "GENERAL", notes: "Daily sync" }),
     ]);
     expect(await entriesOf(alice.id)).toEqual(alicesEntries);
   });

@@ -75,7 +75,6 @@ export async function restoreBackup(userId: string, backup: RestorableBackup): P
         category: projectId ? "PROJECT" : "GENERAL",
         title: entry.title,
         notes: entry.notes,
-        status: entry.status,
         durationMinutes: entry.durationMinutes,
         workDate: entry.workDate,
         createdAt: entry.createdAt ? new Date(entry.createdAt) : undefined,

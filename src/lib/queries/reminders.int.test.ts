@@ -56,17 +56,15 @@ describe("claimDueReminders", () => {
     expect(await claimedIds(DUE)).toEqual([]);
   });
 
-  it("skips users who logged work today, but not to-dos or other days", async () => {
-    const done = await factories.createUser();
-    const inProgress = await factories.createUser();
-    const plannedOnly = await factories.createUser();
+  it("skips users who logged anything today, even without a time, but not on other days", async () => {
+    const loggedToday = await factories.createUser();
+    const noTimeToday = await factories.createUser();
     const loggedYesterday = await factories.createUser();
-    await factories.createWorkLog(done.id, { workDate: "2026-12-13", status: "DONE" });
-    await factories.createWorkLog(inProgress.id, { workDate: "2026-12-13", status: "IN_PROGRESS" });
-    await factories.createWorkLog(plannedOnly.id, { workDate: "2026-12-13", status: "TODO" });
+    await factories.createWorkLog(loggedToday.id, { workDate: "2026-12-13", durationMinutes: 60 });
+    await factories.createWorkLog(noTimeToday.id, { workDate: "2026-12-13", durationMinutes: 0 });
     await factories.createWorkLog(loggedYesterday.id, { workDate: "2026-12-12" });
 
-    expect(await claimedIds(DUE)).toEqual([plannedOnly.id, loggedYesterday.id].sort());
+    expect(await claimedIds(DUE)).toEqual([loggedYesterday.id]);
   });
 
   it("skips users with reminders off or settings Postgres can't read", async () => {

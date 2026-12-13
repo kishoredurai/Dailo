@@ -72,11 +72,6 @@ export function WeeklyMatrix({ matrix, today }: WeeklyMatrixProps) {
                     )}
                     <span className="truncate font-medium">{rowName(row)}</span>
                   </span>
-                  {row.plannedMinutes > 0 && (
-                    <span className="mt-0.5 block pl-4.5 text-xs text-muted-foreground">
-                      ~{formatDuration(row.plannedMinutes)} planned
-                    </span>
-                  )}
                 </th>
                 {row.minutesByDay.map((minutes, index) => (
                   <td key={matrix.days[index]} className={cn("px-1 py-1.5 text-right", matrix.days[index] === today && "bg-primary/5")}>
@@ -127,9 +122,6 @@ export function WeeklyMatrix({ matrix, today }: WeeklyMatrixProps) {
               <span className="truncate font-medium">{rowName(row)}</span>
               <span className="ml-auto font-semibold tabular-nums">{formatDuration(row.totalMinutes)}</span>
             </div>
-            {row.plannedMinutes > 0 && (
-              <p className="mt-0.5 text-xs text-muted-foreground">~{formatDuration(row.plannedMinutes)} planned</p>
-            )}
             <div className="mt-3 grid grid-cols-7 gap-1.5">
               {row.minutesByDay.map((minutes, index) => {
                 const day = matrix.days[index];

@@ -2,18 +2,15 @@
 
 A daily work log for people who juggle several projects. Type what you did, see where the week went, get a nudge when you forget, and keep a copy of everything in storage you own.
 
-- **Today**: log work in one line, check items off, and swipe entries on a phone (right to complete, left to delete).
-- **Quick entry** (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>, or the + button on phones): `Fix invoice export @client-portal #1h30m !todo`
+- **Today**: log work in one line, grouped by project, and swipe an entry left to delete it on a phone.
+- **Quick entry** (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>, or the + button on phones): `Fix invoice export @client-portal #1h30m`
   - `@project` picks a project by name; a unique prefix like `@client` is enough.
   - `#duration` logs time: `45m`, `1h`, `1.5h`, `1h30m`, `1:30`. A unit is required, so `#123` stays in the title.
-  - `!todo`, `!wip` (or `!doing`) and `!done` set the status.
 - **Weekly**: a project-by-day matrix with totals, copied or downloaded as Markdown.
 - **Projects**: colors and archiving. Deleting a project keeps its entries as general work.
 - **Reminders**: a daily push notification, Telegram message or Slack/Discord/webhook post, sent only on days you haven't logged anything.
 - **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket or Google Cloud Storage, plus a JSON download and restore.
 - **Installable** as an app on phones and desktops (PWA).
-
-To-do items are plans, not logged work: their durations are shown as estimates (~1h), left out of time totals, and don't stop a reminder.
 
 Built with Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, Motion, Drizzle ORM on PostgreSQL 17 and Better Auth.
 
@@ -61,7 +58,7 @@ Open [http://localhost:3000](http://localhost:3000) and create an account. `make
 
 ## Reminders
 
-Each person picks a time and time zone in Settings. A cron job runs every 15 minutes and reminds anyone whose time has passed (by up to two hours) and who hasn't logged anything that day. To-dos don't count as logged work. Each person gets at most one reminder per day.
+Each person picks a time and time zone in Settings. A cron job runs every 15 minutes and reminds anyone whose time has passed (by up to two hours) and who hasn't logged anything that day. Each person gets at most one reminder per day.
 
 Reminders reach people through any of these channels:
 

@@ -15,7 +15,7 @@ export type ClaimedReminder = {
 /**
  * Marks every user who is due a reminder at `now` as reminded and returns them. Due means:
  * reminders on, local time within the window after their reminder time, not reminded yet
- * today, and nothing but to-dos logged today. The reminded check is repeated against the
+ * today, and nothing logged today. The reminded check is repeated against the
  * locked row, so overlapping cron runs can't claim the same user twice.
  */
 export async function claimDueReminders(now: Date): Promise<ClaimedReminder[]> {
@@ -45,7 +45,7 @@ export async function claimDueReminders(now: Date): Promise<ClaimedReminder[]> {
       end
       and not exists (
         select 1 from ${workLogs} w
-        where w.user_id = u.id and w.work_date = c.local_now::date and w.status <> 'TODO'
+        where w.user_id = u.id and w.work_date = c.local_now::date
       )
     returning u.id, u.name, u.encrypted_alert_config, c.local_now::date::text as local_date
   `);
