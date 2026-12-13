@@ -8,19 +8,19 @@ import { useMemo, useState } from "react";
 import { easeOutExpo } from "@/components/motion/fade-in";
 import { useQuickEntry } from "@/components/quick-entry-provider";
 import { Button } from "@/components/ui/button";
+import { PeriodSwitch } from "@/components/period-switch";
+import { projectCountLabel, Stat, TimeDistribution } from "@/components/time-summary";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { WeeklyMatrix } from "@/components/weekly-matrix";
 import { MarkdownExport } from "@/components/weekly/markdown-export";
 import { useArrowNavigation } from "@/hooks/use-arrow-navigation";
-import { addDays, formatDateKey, formatWeekRange, isoWeekKey, weekDistanceLabel } from "@/lib/dates";
+import { addDays, formatDateKey, formatWeekRange, isoWeekKey, startOfMonth, weekDistanceLabel } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { isPlainClick } from "@/lib/events";
-import { weekHref } from "@/lib/routes";
+import { monthHref, weekHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { type WeeklyMatrix as Matrix, weeklyMarkdown } from "@/lib/weekly";
 import type { DayLog } from "@/lib/work-logs";
-
-const spring = { type: "spring", bounce: 0.15, duration: 0.6 } as const;
 
 type WeeklyViewProps = {
   weekStart: string;
@@ -69,6 +69,11 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
 
   return (
     <div className="flex flex-col gap-5">
+      <PeriodSwitch
+        active="week"
+        weekHref={weekHref(weekStart, currentWeekStart)}
+        monthHref={monthHref(startOfMonth(addDays(weekStart, 3)), startOfMonth(today))}
+      />
       <header className="flex animate-enter items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="truncate text-sm text-muted-foreground">{weekDistanceLabel(targetWeek, currentWeekStart)}</p>
@@ -150,7 +155,7 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
                 <Stat label="Entries" value={String(matrix.entryCount)} hint={projectCountLabel(matrix)} />
               </dl>
 
-              <Distribution matrix={matrix} />
+              <TimeDistribution matrix={matrix} />
 
               <section aria-labelledby="weekly-breakdown" className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
@@ -190,57 +195,5 @@ function WeekArrow({ weekStart, currentWeekStart, label, onNavigate, children }:
         {children}
       </Link>
     </Button>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="min-w-0 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums">{value}</dd>
-      {hint && <dd className="truncate text-xs text-muted-foreground">{hint}</dd>}
-    </div>
-  );
-}
-
-function projectCountLabel(matrix: Matrix) {
-  const count = matrix.rows.filter((row) => row.project).length;
-  return count ? `across ${count} ${count === 1 ? "project" : "projects"}` : "general work only";
-}
-
-function Distribution({ matrix }: { matrix: Matrix }) {
-  const rows = matrix.rows.filter((row) => row.totalMinutes > 0);
-  if (rows.length === 0) return null;
-  const share = (minutes: number) => Math.round((minutes / matrix.totalMinutes) * 100);
-
-  return (
-    <section aria-label="Share of time by project" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
-      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted">
-        {rows.map((row) => (
-          <motion.div
-            key={row.key}
-            className="h-full"
-            style={{ backgroundColor: row.project?.colorHex ?? "var(--muted-foreground)" }}
-            initial={{ width: 0 }}
-            animate={{ width: `${(row.totalMinutes / matrix.totalMinutes) * 100}%` }}
-            transition={spring}
-          />
-        ))}
-      </div>
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
-        {rows.map((row) => (
-          <li key={row.key} className="flex items-center gap-1.5">
-            <span
-              className="size-2 rounded-full"
-              style={{ backgroundColor: row.project?.colorHex ?? "var(--muted-foreground)" }}
-            />
-            <span className="font-medium">{row.project?.name ?? "General"}</span>
-            <span className="text-muted-foreground tabular-nums">
-              {formatDuration(row.totalMinutes)} · {share(row.totalMinutes)}%
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

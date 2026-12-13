@@ -10,7 +10,7 @@ import { formatDuration } from "@/lib/duration";
 import { dayHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { type WeeklyMatrix as Matrix, rowKey, type WeeklyRow } from "@/lib/weekly";
-import type { DayLog } from "@/lib/work-logs";
+import { type DayLog, groupLogs } from "@/lib/work-logs";
 
 const GENERAL_COLOR = "var(--muted-foreground)";
 const spring = { type: "spring", bounce: 0.15, duration: 0.5 } as const;
@@ -28,17 +28,6 @@ const heat = (color: string, minutes: number, max: number) =>
 const peekable =
   "cursor-pointer outline-none transition-[box-shadow,background-color] focus-visible:ring-2 focus-visible:ring-ring/50";
 
-function groupEntries(entries: readonly DayLog[], keyOf: (entry: DayLog) => string) {
-  const groups = new Map<string, DayLog[]>();
-  for (const entry of entries) {
-    const key = keyOf(entry);
-    const group = groups.get(key);
-    if (group) group.push(entry);
-    else groups.set(key, [entry]);
-  }
-  return groups;
-}
-
 type WeeklyMatrixProps = { matrix: Matrix; entries: readonly DayLog[]; today: string };
 
 /**
@@ -49,9 +38,9 @@ export function WeeklyMatrix({ matrix, entries, today }: WeeklyMatrixProps) {
   const maxCell = Math.max(1, ...matrix.rows.flatMap((row) => row.minutesByDay));
   const groups = useMemo(
     () => ({
-      byCell: groupEntries(entries, (entry) => `${rowKey(entry.project)}|${entry.workDate}`),
-      byRow: groupEntries(entries, (entry) => rowKey(entry.project)),
-      byDay: groupEntries(entries, (entry) => entry.workDate),
+      byCell: groupLogs(entries, (entry) => `${rowKey(entry.project)}|${entry.workDate}`),
+      byRow: groupLogs(entries, (entry) => rowKey(entry.project)),
+      byDay: groupLogs(entries, (entry) => entry.workDate),
     }),
     [entries],
   );

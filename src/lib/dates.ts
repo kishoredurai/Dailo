@@ -9,6 +9,7 @@ export const DEFAULT_TIMEZONE = "Asia/Kolkata";
 const DAY_MS = 86_400_000;
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WEEK_KEY_RE = /^(\d{4})-W(\d{2})$/;
+const MONTH_KEY_RE = /^\d{4}-(\d{2})$/;
 
 /** ICU still reports these zones by their pre-rename IANA names. */
 const RENAMED_ZONES: Record<string, string> = {
@@ -131,6 +132,25 @@ export function parseIsoWeekKey(weekKey: string): string | null {
   return isoWeekKey(monday) === weekKey ? monday : null;
 }
 
+/** First day of the month containing `key`. */
+export function startOfMonth(key: string): string {
+  return `${key.slice(0, 7)}-01`;
+}
+
+/** First day of the month `months` away from the one containing `key`. */
+export function addMonths(key: string, months: number): string {
+  const date = parseDateKey(key);
+  return toDateKey(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1)));
+}
+
+/** First day of a month key such as '2026-12', or null if the key is malformed. */
+export function parseMonthKey(monthKey: string): string | null {
+  const match = MONTH_KEY_RE.exec(monthKey);
+  if (!match) return null;
+  const month = Number(match[1]);
+  return month >= 1 && month <= 12 ? `${monthKey}-01` : null;
+}
+
 export function formatDateKey(key: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(parseDateKey(key));
 }
@@ -182,6 +202,15 @@ export function weekDistanceLabel(weekStart: string, currentWeekStart: string): 
   if (weeks === -1) return "Last week";
   if (weeks === 1) return "Next week";
   return weeks < 0 ? `${-weeks} weeks ago` : `In ${weeks} weeks`;
+}
+
+export function monthDistanceLabel(monthStart: string, currentMonthStart: string): string {
+  const index = (key: string) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7));
+  const months = index(monthStart) - index(currentMonthStart);
+  if (months === 0) return "This month";
+  if (months === -1) return "Last month";
+  if (months === 1) return "Next month";
+  return months < 0 ? `${-months} months ago` : `In ${months} months`;
 }
 
 export function relativeDayLabel(key: string, today: string): string {

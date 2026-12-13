@@ -49,6 +49,17 @@ export function summarizeLogs(logs: readonly DayLog[]): DaySummary {
   };
 }
 
+export function groupLogs<T extends DayLog>(logs: readonly T[], keyOf: (log: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const log of logs) {
+    const key = keyOf(log);
+    const group = groups.get(key);
+    if (group) group.push(log);
+    else groups.set(key, [log]);
+  }
+  return groups;
+}
+
 /** Projects by name, then general work. */
 export function sortDayLogs<T extends DayLog>(logs: readonly T[]): T[] {
   return [...logs].sort((a, b) => {

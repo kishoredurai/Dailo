@@ -1,6 +1,13 @@
 "use client";
 
-import { CalendarDaysIcon, CalendarRangeIcon, FolderKanbanIcon, type LucideIcon, SettingsIcon } from "lucide-react";
+import {
+  CalendarDaysIcon,
+  CalendarIcon,
+  CalendarRangeIcon,
+  FolderKanbanIcon,
+  type LucideIcon,
+  SettingsIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,14 +19,22 @@ type NavItem = { href: string; label: string; icon: LucideIcon };
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Today", icon: CalendarDaysIcon },
   { href: "/weekly", label: "Weekly", icon: CalendarRangeIcon },
+  { href: "/calendar", label: "Calendar", icon: CalendarIcon },
   { href: "/projects", label: "Projects", icon: FolderKanbanIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
+
+/** The phone tab bar fits four tabs around Log work, so Calendar is reached from Weekly's Week/Month switch. */
+const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => item.href !== "/calendar");
 
 const spring = { type: "spring", bounce: 0.18, duration: 0.5 } as const;
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function isMobileActive(pathname: string, href: string) {
+  return isActive(pathname, href) || (href === "/weekly" && isActive(pathname, "/calendar"));
 }
 
 export function DesktopNav() {
@@ -52,20 +67,20 @@ export function DesktopNav() {
 
 export function MobileNav() {
   const pathname = usePathname();
-  const middle = Math.ceil(NAV_ITEMS.length / 2);
+  const middle = Math.ceil(MOBILE_NAV_ITEMS.length / 2);
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
       <div className="mx-auto grid max-w-md grid-cols-[1fr_auto_1fr] items-center gap-2 px-2">
         <div className="flex">
-          {NAV_ITEMS.slice(0, middle).map((item) => (
-            <MobileNavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+          {MOBILE_NAV_ITEMS.slice(0, middle).map((item) => (
+            <MobileNavLink key={item.href} item={item} active={isMobileActive(pathname, item.href)} />
           ))}
         </div>
         <QuickEntryFab />
         <div className="flex">
-          {NAV_ITEMS.slice(middle).map((item) => (
-            <MobileNavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+          {MOBILE_NAV_ITEMS.slice(middle).map((item) => (
+            <MobileNavLink key={item.href} item={item} active={isMobileActive(pathname, item.href)} />
           ))}
         </div>
       </div>

@@ -14,20 +14,22 @@ export type WeeklyRollupCell = {
 export type WeeklyRow = {
   key: string;
   project: DayLogProject | null;
-  /** Logged minutes per day, Monday first. */
+  /** Logged minutes per day, in the matrix's day order. */
   minutesByDay: number[];
   totalMinutes: number;
   entryCount: number;
 };
 
-export type WeeklyMatrix = {
-  weekStart: string;
+/** Logged time per project across a run of days. */
+export type TimeMatrix = {
   days: string[];
   rows: WeeklyRow[];
   dayTotals: number[];
   totalMinutes: number;
   entryCount: number;
 };
+
+export type WeeklyMatrix = TimeMatrix & { weekStart: string };
 
 export const rowKey = (project: DayLogProject | null) => project?.id ?? "general";
 
@@ -44,19 +46,23 @@ export function rollupEntries(entries: readonly DayLog[]): WeeklyRollupCell[] {
   return [...cells.values()];
 }
 
-/** Rows ordered by logged time, with general work last. */
 export function buildWeeklyMatrix(weekStart: string, cells: readonly WeeklyRollupCell[]): WeeklyMatrix {
-  const days = weekDays(weekStart);
+  return { weekStart, ...buildTimeMatrix(weekDays(weekStart), cells) };
+}
+
+/** Rows ordered by logged time, with general work last. Cells outside `days` are ignored. */
+export function buildTimeMatrix(days: string[], cells: readonly WeeklyRollupCell[]): TimeMatrix {
+  const dayIndexes = new Map(days.map((day, index) => [day, index]));
   const rows = new Map<string, WeeklyRow>();
 
   for (const cell of cells) {
-    const dayIndex = days.indexOf(cell.workDate);
-    if (dayIndex === -1) continue;
+    const dayIndex = dayIndexes.get(cell.workDate);
+    if (dayIndex === undefined) continue;
     const key = rowKey(cell.project);
     const row = rows.get(key) ?? {
       key,
       project: cell.project,
-      minutesByDay: Array<number>(7).fill(0),
+      minutesByDay: Array<number>(days.length).fill(0),
       totalMinutes: 0,
       entryCount: 0,
     };
@@ -76,7 +82,6 @@ export function buildWeeklyMatrix(weekStart: string, cells: readonly WeeklyRollu
   const sum = (pick: (row: WeeklyRow) => number) => sorted.reduce((total, row) => total + pick(row), 0);
 
   return {
-    weekStart,
     days,
     rows: sorted,
     dayTotals: days.map((_, index) => sum((row) => row.minutesByDay[index])),

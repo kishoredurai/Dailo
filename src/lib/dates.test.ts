@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  addMonths,
   canonicalTimeZone,
   dayDistanceLabel,
   daysBetween,
@@ -9,9 +10,12 @@ import {
   isDateKey,
   isoWeekKey,
   localTimeHHMM,
+  monthDistanceLabel,
   parseIsoWeekKey,
+  parseMonthKey,
   relativeDayLabel,
   startOfIsoWeek,
+  startOfMonth,
   todayKey,
   weekDays,
   weekDistanceLabel,
@@ -108,6 +112,31 @@ describe("weekDistanceLabel", () => {
     expect(weekDistanceLabel("2026-12-14", "2026-12-07")).toBe("Next week");
     expect(weekDistanceLabel("2026-11-16", "2026-12-07")).toBe("3 weeks ago");
     expect(weekDistanceLabel("2027-01-04", "2026-12-07")).toBe("In 4 weeks");
+  });
+});
+
+describe("months", () => {
+  it("steps to the first of other months across year boundaries", () => {
+    expect(startOfMonth("2026-12-14")).toBe("2026-12-01");
+    expect(addMonths("2026-12-14", 1)).toBe("2027-01-01");
+    expect(addMonths("2026-03-31", -1)).toBe("2026-02-01");
+    expect(addMonths("2026-01-01", -13)).toBe("2024-12-01");
+  });
+
+  it("parses month keys and rejects malformed ones", () => {
+    expect(parseMonthKey("2026-12")).toBe("2026-12-01");
+    expect(parseMonthKey("2026-13")).toBeNull();
+    expect(parseMonthKey("2026-00")).toBeNull();
+    expect(parseMonthKey("2026-1")).toBeNull();
+    expect(parseMonthKey("2026-12-01")).toBeNull();
+  });
+
+  it("describes months relative to the current one", () => {
+    expect(monthDistanceLabel("2026-12-01", "2026-12-01")).toBe("This month");
+    expect(monthDistanceLabel("2026-11-01", "2026-12-01")).toBe("Last month");
+    expect(monthDistanceLabel("2027-01-01", "2026-12-01")).toBe("Next month");
+    expect(monthDistanceLabel("2025-12-01", "2026-12-01")).toBe("12 months ago");
+    expect(monthDistanceLabel("2027-03-01", "2026-12-01")).toBe("In 3 months");
   });
 });
 

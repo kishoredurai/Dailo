@@ -9,6 +9,7 @@ A daily work log for people who juggle several projects. Type what you did, see 
   - `#blocker` or `#note` anywhere in a line highlights that line. The toolbar has buttons for both, plus lists, bold and italic; typing `- ` or `1. ` starts a list.
   - Logging to a project that already has an entry that day adds to that entry.
 - **Weekly**: a project-by-day matrix with totals, copied or downloaded as Markdown with the week's blockers and notes listed first. Click any logged time, a project's total or a day's total to read the entries behind it and jump to the day or edit them.
+- **Calendar**: the month at a glance, with each day's time split by project, week totals and the month's share per project. Click a day to read its entries. On phones it's the Month side of the Week / Month switch on the Weekly tab.
 - **Projects**: colors and archiving. Deleting a project keeps its entries as general work.
 - **Reminders**: a daily push notification, Telegram message or Slack/Discord/webhook post, sent only on days you haven't logged anything.
 - **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket or Google Cloud Storage, plus a JSON download and restore.

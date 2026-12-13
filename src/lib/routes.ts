@@ -8,3 +8,7 @@ export function dayHref(date: string, today: string) {
 export function weekHref(weekStart: string, currentWeekStart: string) {
   return weekStart === currentWeekStart ? "/weekly" : `/weekly?week=${isoWeekKey(weekStart)}`;
 }
+
+export function monthHref(monthStart: string, currentMonthStart: string) {
+  return monthStart === currentMonthStart ? "/calendar" : `/calendar?month=${monthStart.slice(0, 7)}`;
+}
