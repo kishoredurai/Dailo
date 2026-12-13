@@ -42,8 +42,8 @@ lint: ## Run ESLint
 typecheck: ## Type-check the project
 	$(RUN_NODB) npm run typecheck
 
-build: ## Create a production build
-	$(RUN) npm run build
+build: ## Create a production build (checks Cache Components rules)
+	$(COMPOSE) run --rm --no-deps -e NODE_ENV=production app npm run build
 
 db-generate: ## Generate a SQL migration from src/db/schema.ts
 	$(RUN_NODB) npm run db:generate

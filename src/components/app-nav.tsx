@@ -1,0 +1,80 @@
+"use client";
+
+import { CalendarDaysIcon, type LucideIcon } from "lucide-react";
+import { motion } from "motion/react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+
+type NavItem = { href: string; label: string; icon: LucideIcon };
+
+export const NAV_ITEMS: NavItem[] = [{ href: "/", label: "Today", icon: CalendarDaysIcon }];
+
+const spring = { type: "spring", bounce: 0.18, duration: 0.5 } as const;
+
+function isActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function DesktopNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav className="hidden items-center gap-1 md:flex">
+      {NAV_ITEMS.map(({ href, label }) => {
+        const active = isActive(pathname, href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "relative isolate rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {active && (
+              <motion.span layoutId="desktop-nav-pill" className="absolute inset-0 -z-10 rounded-lg bg-muted" transition={spring} />
+            )}
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function MobileNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
+      <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
+        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          const active = isActive(pathname, href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
+                active ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="mobile-nav-indicator"
+                  className="absolute top-0 h-0.5 w-10 rounded-full bg-primary"
+                  transition={spring}
+                />
+              )}
+              <Icon className="size-5" />
+              {label}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

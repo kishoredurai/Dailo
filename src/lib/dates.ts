@@ -1,0 +1,142 @@
+/**
+ * Calendar helpers. Days are passed around as 'YYYY-MM-DD' strings ("date keys")
+ * and all arithmetic happens in UTC, so results never depend on the server's or
+ * the browser's own time zone.
+ */
+
+export const DEFAULT_TIMEZONE = "Asia/Kolkata";
+
+const DAY_MS = 86_400_000;
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const WEEK_KEY_RE = /^(\d{4})-W(\d{2})$/;
+
+/** ICU still reports these zones by their pre-rename IANA names. */
+const RENAMED_ZONES: Record<string, string> = {
+  "Africa/Asmera": "Africa/Asmara",
+  "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+  "America/Catamarca": "America/Argentina/Catamarca",
+  "America/Coral_Harbour": "America/Atikokan",
+  "America/Cordoba": "America/Argentina/Cordoba",
+  "America/Godthab": "America/Nuuk",
+  "America/Indianapolis": "America/Indiana/Indianapolis",
+  "America/Jujuy": "America/Argentina/Jujuy",
+  "America/Louisville": "America/Kentucky/Louisville",
+  "America/Mendoza": "America/Argentina/Mendoza",
+  "Asia/Calcutta": "Asia/Kolkata",
+  "Asia/Katmandu": "Asia/Kathmandu",
+  "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh",
+  "Atlantic/Faeroe": "Atlantic/Faroe",
+  "Europe/Kiev": "Europe/Kyiv",
+  "Pacific/Enderbury": "Pacific/Kanton",
+  "Pacific/Ponape": "Pacific/Pohnpei",
+  "Pacific/Truk": "Pacific/Chuuk",
+};
+
+export function isValidTimeZone(timeZone: string): boolean {
+  return canonicalTimeZone(timeZone) !== null;
+}
+
+/**
+ * Resolves aliases ('Asia/Calcutta', 'Etc/UTC') to one current IANA name so the
+ * same zone is always stored and compared the same way, whichever browser sent it.
+ */
+export function canonicalTimeZone(timeZone: string): string | null {
+  try {
+    const resolved = new Intl.DateTimeFormat("en-US", { timeZone }).resolvedOptions().timeZone;
+    return RENAMED_ZONES[resolved] ?? resolved;
+  } catch {
+    return null;
+  }
+}
+
+function zonedParts(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "00";
+  return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour"), minute: get("minute") };
+}
+
+/** The user's current calendar day as a date key. */
+export function todayKey(timeZone: string, now: Date = new Date()): string {
+  const { year, month, day } = zonedParts(now, timeZone);
+  return `${year}-${month}-${day}`;
+}
+
+/** The user's current wall-clock time as 'HH:MM' (24h). */
+export function localTimeHHMM(timeZone: string, now: Date = new Date()): string {
+  const { hour, minute } = zonedParts(now, timeZone);
+  return `${hour}:${minute}`;
+}
+
+export function isDateKey(value: unknown): value is string {
+  return typeof value === "string" && DATE_KEY_RE.test(value) && toDateKey(parseDateKey(value)) === value;
+}
+
+export function parseDateKey(key: string): Date {
+  return new Date(`${key}T00:00:00Z`);
+}
+
+export function toDateKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function addDays(key: string, days: number): string {
+  return toDateKey(new Date(parseDateKey(key).getTime() + days * DAY_MS));
+}
+
+/** Monday of the ISO week containing `key`. */
+export function startOfIsoWeek(key: string): string {
+  const dayOfWeek = (parseDateKey(key).getUTCDay() + 6) % 7;
+  return addDays(key, -dayOfWeek);
+}
+
+export function weekDays(weekStart: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+}
+
+function isoWeekOneMonday(isoYear: number): number {
+  const jan4 = Date.UTC(isoYear, 0, 4);
+  const jan4DayOfWeek = (new Date(jan4).getUTCDay() + 6) % 7;
+  return jan4 - jan4DayOfWeek * DAY_MS;
+}
+
+/** ISO 8601 week key such as '2026-W50'. */
+export function isoWeekKey(key: string): string {
+  const date = parseDateKey(key);
+  const dayOfWeek = (date.getUTCDay() + 6) % 7;
+  // The ISO week-numbering year is the year of the week's Thursday.
+  const thursday = date.getTime() + (3 - dayOfWeek) * DAY_MS;
+  const isoYear = new Date(thursday).getUTCFullYear();
+  const week = Math.floor((thursday - isoWeekOneMonday(isoYear)) / (7 * DAY_MS)) + 1;
+  return `${isoYear}-W${String(week).padStart(2, "0")}`;
+}
+
+/** Monday date key of an ISO week key, or null if the key is malformed. */
+export function parseIsoWeekKey(weekKey: string): string | null {
+  const match = WEEK_KEY_RE.exec(weekKey);
+  if (!match) return null;
+  const [, year, week] = match.map(Number);
+  if (week < 1 || week > 53) return null;
+  const monday = toDateKey(new Date(isoWeekOneMonday(year) + (week - 1) * 7 * DAY_MS));
+  return isoWeekKey(monday) === weekKey ? monday : null;
+}
+
+export function formatDateKey(key: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(parseDateKey(key));
+}
+
+export function greetingFor(hhmm: string): string {
+  const hour = Number(hhmm.slice(0, 2));
+  if (hour < 5) return "Working late";
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}

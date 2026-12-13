@@ -1,0 +1,29 @@
+import "server-only";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { auth } from "@/lib/auth";
+import { DEFAULT_TIMEZONE } from "@/lib/dates";
+
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  timezone: string;
+};
+
+/** The validated session for this request, or null. Deduplicated per request. */
+export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
+
+/**
+ * Every page section, Server Action and Route Handler that touches user data
+ * calls this, so authorization never depends on the proxy's optimistic check.
+ */
+export const requireUser = cache(async (): Promise<CurrentUser> => {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const { id, name, email, image, timezone } = session.user;
+  return { id, name, email, image: image ?? null, timezone: timezone ?? DEFAULT_TIMEZONE };
+});
