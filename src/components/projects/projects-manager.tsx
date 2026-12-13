@@ -178,7 +178,7 @@ export function ProjectsManager({ projects }: { projects: ProjectWithStats[] }) 
             <AlertDialogTitle>Delete {deleteTarget?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.logCount
-                ? `Its ${deleteTarget.logCount} work ${deleteTarget.logCount === 1 ? "log stays" : "logs stay"} in your history without a project. `
+                ? `Its ${deleteTarget.logCount} ${deleteTarget.logCount === 1 ? "entry stays" : "entries stay"} in your history as general work. `
                 : ""}
               This can&apos;t be undone. Archive it instead to keep it out of the way.
             </AlertDialogDescription>
@@ -196,15 +196,17 @@ export function ProjectsManager({ projects }: { projects: ProjectWithStats[] }) 
 }
 
 type ProjectCardProps = {
+  ref?: React.Ref<HTMLLIElement>;
   project: ProjectWithStats;
   onEdit: () => void;
   onToggleArchive: () => void;
   onDelete: () => void;
 };
 
-function ProjectCard({ project, onEdit, onToggleArchive, onDelete }: ProjectCardProps) {
+function ProjectCard({ ref, project, onEdit, onToggleArchive, onDelete }: ProjectCardProps) {
   return (
     <motion.li
+      ref={ref}
       layout
       layoutId={project.id}
       initial={{ opacity: 0, scale: 0.96 }}
