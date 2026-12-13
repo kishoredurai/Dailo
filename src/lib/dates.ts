@@ -135,6 +135,22 @@ export function formatDateKey(key: string, options: Intl.DateTimeFormatOptions):
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(parseDateKey(key));
 }
 
+/** "Dec 7 – 13, 2026", "Nov 30 – Dec 6, 2026" or "Dec 28, 2026 – Jan 3, 2027". */
+export function formatWeekRange(weekStart: string): string {
+  const weekEnd = addDays(weekStart, 6);
+  const day = (key: string) => Number(key.slice(8));
+  const month = (key: string) => formatDateKey(key, { month: "short" });
+  const [startYear, endYear] = [weekStart.slice(0, 4), weekEnd.slice(0, 4)];
+
+  if (startYear !== endYear) {
+    return `${month(weekStart)} ${day(weekStart)}, ${startYear} – ${month(weekEnd)} ${day(weekEnd)}, ${endYear}`;
+  }
+  if (weekStart.slice(5, 7) !== weekEnd.slice(5, 7)) {
+    return `${month(weekStart)} ${day(weekStart)} – ${month(weekEnd)} ${day(weekEnd)}, ${endYear}`;
+  }
+  return `${month(weekStart)} ${day(weekStart)} – ${day(weekEnd)}, ${endYear}`;
+}
+
 /** Whole days from `from` to `to` (negative when `to` is earlier). */
 export function daysBetween(from: string, to: string): number {
   return Math.round((parseDateKey(to).getTime() - parseDateKey(from).getTime()) / DAY_MS);
@@ -146,6 +162,14 @@ export function dayDistanceLabel(key: string, today: string): string {
   if (days === -1) return "Yesterday";
   if (days === 1) return "Tomorrow";
   return days < 0 ? `${-days} days ago` : `In ${days} days`;
+}
+
+export function weekDistanceLabel(weekStart: string, currentWeekStart: string): string {
+  const weeks = Math.round(daysBetween(currentWeekStart, weekStart) / 7);
+  if (weeks === 0) return "This week";
+  if (weeks === -1) return "Last week";
+  if (weeks === 1) return "Next week";
+  return weeks < 0 ? `${-weeks} weeks ago` : `In ${weeks} weeks`;
 }
 
 export function relativeDayLabel(key: string, today: string): string {

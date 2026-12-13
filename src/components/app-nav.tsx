@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDaysIcon, FolderKanbanIcon, type LucideIcon } from "lucide-react";
+import { CalendarDaysIcon, CalendarRangeIcon, FolderKanbanIcon, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +11,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon };
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Today", icon: CalendarDaysIcon },
+  { href: "/weekly", label: "Weekly", icon: CalendarRangeIcon },
   { href: "/projects", label: "Projects", icon: FolderKanbanIcon },
 ];
 
@@ -54,14 +55,18 @@ export function MobileNav() {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
-      <div className="mx-auto flex max-w-md items-center justify-around px-2">
-        {NAV_ITEMS.slice(0, middle).map((item) => (
-          <MobileNavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
-        ))}
+      <div className="mx-auto grid max-w-md grid-cols-[1fr_auto_1fr] items-center gap-2 px-2">
+        <div className="flex">
+          {NAV_ITEMS.slice(0, middle).map((item) => (
+            <MobileNavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+          ))}
+        </div>
         <QuickEntryFab />
-        {NAV_ITEMS.slice(middle).map((item) => (
-          <MobileNavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
-        ))}
+        <div className="flex">
+          {NAV_ITEMS.slice(middle).map((item) => (
+            <MobileNavLink key={item.href} item={item} active={isActive(pathname, item.href)} />
+          ))}
+        </div>
       </div>
     </nav>
   );

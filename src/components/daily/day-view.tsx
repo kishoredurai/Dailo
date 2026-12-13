@@ -15,11 +15,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
+import { useArrowNavigation } from "@/hooks/use-arrow-navigation";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { createWorkLog, deleteWorkLog, setWorkLogStatus } from "@/lib/actions/work-logs";
 import { addDays, formatDateKey, relativeDayLabel } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
+import { isPlainClick } from "@/lib/events";
 import type { DayTotal } from "@/lib/queries/work-logs";
+import { dayHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { type DayLog, type DaySummary, groupDayLogs, summarizeLogs, type TaskStatus, toggledStatus } from "@/lib/work-logs";
 
@@ -39,15 +42,6 @@ function applyChange(logs: ViewLog[], change: Change): ViewLog[] {
       return logs.filter((log) => log.id !== change.id);
   }
 }
-
-export function dayHref(date: string, today: string) {
-  return date === today ? "/" : `/?date=${date}`;
-}
-
-const isPlainClick = (event: React.MouseEvent) =>
-  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-
-const IGNORE_SHORTCUTS_IN = "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='menu'], [role='listbox']";
 
 type DayViewProps = {
   date: string;
@@ -101,18 +95,10 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
     if (isPlainClick(event)) setTargetDate(nextDate);
   }
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      if (event.target instanceof Element && event.target.closest(IGNORE_SHORTCUTS_IN)) return;
-      if (event.key === "ArrowLeft") navigate(addDays(targetDate, -1));
-      else if (event.key === "ArrowRight") navigate(addDays(targetDate, 1));
-      else if (event.key === "t") navigate(today);
-      else return;
-      event.preventDefault();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+  useArrowNavigation({
+    previous: () => navigate(addDays(targetDate, -1)),
+    next: () => navigate(addDays(targetDate, 1)),
+    today: () => navigate(today),
   });
 
   function changeStatus(log: ViewLog, status: TaskStatus) {

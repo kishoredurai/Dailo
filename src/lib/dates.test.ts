@@ -4,6 +4,7 @@ import {
   canonicalTimeZone,
   dayDistanceLabel,
   daysBetween,
+  formatWeekRange,
   greetingFor,
   isDateKey,
   isoWeekKey,
@@ -13,6 +14,7 @@ import {
   startOfIsoWeek,
   todayKey,
   weekDays,
+  weekDistanceLabel,
 } from "@/lib/dates";
 
 describe("todayKey / localTimeHHMM", () => {
@@ -96,6 +98,24 @@ describe("canonicalTimeZone", () => {
 
   it("returns null for unknown zones", () => {
     expect(canonicalTimeZone("Mars/Olympus")).toBeNull();
+  });
+});
+
+describe("weekDistanceLabel", () => {
+  it("describes weeks relative to the current one", () => {
+    expect(weekDistanceLabel("2026-12-07", "2026-12-07")).toBe("This week");
+    expect(weekDistanceLabel("2026-11-30", "2026-12-07")).toBe("Last week");
+    expect(weekDistanceLabel("2026-12-14", "2026-12-07")).toBe("Next week");
+    expect(weekDistanceLabel("2026-11-16", "2026-12-07")).toBe("3 weeks ago");
+    expect(weekDistanceLabel("2027-01-04", "2026-12-07")).toBe("In 4 weeks");
+  });
+});
+
+describe("formatWeekRange", () => {
+  it("shortens ranges within a month or year", () => {
+    expect(formatWeekRange("2026-12-07")).toBe("Dec 7 – 13, 2026");
+    expect(formatWeekRange("2026-11-30")).toBe("Nov 30 – Dec 6, 2026");
+    expect(formatWeekRange("2026-12-28")).toBe("Dec 28, 2026 – Jan 3, 2027");
   });
 });
 
