@@ -146,7 +146,7 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex items-end justify-between gap-4">
+      <header className="flex animate-enter items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
           <h1 className="truncate text-2xl font-semibold tracking-tight">
@@ -175,117 +175,122 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
         </div>
       </header>
 
-      <WeekStrip
-        selected={targetDate}
-        today={today}
-        loggedByDay={loggedByDay}
-        hrefFor={(day) => dayHref(day, today)}
-        onNavigate={onLinkNavigate}
-      />
+      <div className="animate-enter [--stagger:1]">
+        <WeekStrip
+          selected={targetDate}
+          today={today}
+          loggedByDay={loggedByDay}
+          hrefFor={(day) => dayHref(day, today)}
+          onNavigate={onLinkNavigate}
+        />
+      </div>
 
-      <motion.div
-        key={date}
-        initial={{ opacity: 0, x: direction * 24 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.35, ease: easeOutExpo }}
-        aria-busy={navigating}
-        className={cn("flex flex-col gap-5 transition-opacity", navigating && "pointer-events-none opacity-50")}
-      >
-        {summary.total === 0 ? (
-          <Empty className="rounded-2xl border border-dashed py-14">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ClipboardListIcon />
-              </EmptyMedia>
-              <EmptyTitle>
-                {date === today ? "Nothing logged yet today" : `Nothing logged for ${formatDateKey(date, { weekday: "long" })}`}
-              </EmptyTitle>
-              <EmptyDescription>
-                Write what you worked on, tag it with <code className="font-mono text-foreground">@project</code> and{" "}
-                <code className="font-mono text-foreground">#1h</code>, and press Enter.
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button onClick={() => openQuickEntry({ date })}>
-                <PlusIcon />
-                Log work
-              </Button>
-            </EmptyContent>
-          </Empty>
-        ) : (
-          <>
-            <DaySummaryCard summary={summary} />
+      {/* CSS animations override Motion's inline styles, so the one-time entrance can't sit on the keyed content. */}
+      <div className="animate-enter [--stagger:2]">
+        <motion.div
+          key={date}
+          initial={{ opacity: 0, x: direction * 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.35, ease: easeOutExpo }}
+          aria-busy={navigating}
+          className={cn("flex flex-col gap-5 transition-opacity", navigating && "pointer-events-none opacity-50")}
+        >
+          {summary.total === 0 ? (
+            <Empty className="rounded-2xl border border-dashed py-14">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <ClipboardListIcon />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {date === today ? "Nothing logged yet today" : `Nothing logged for ${formatDateKey(date, { weekday: "long" })}`}
+                </EmptyTitle>
+                <EmptyDescription>
+                  Write what you worked on, tag it with <code className="font-mono text-foreground">@project</code> and{" "}
+                  <code className="font-mono text-foreground">#1h</code>, and press Enter.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button onClick={() => openQuickEntry({ date })}>
+                  <PlusIcon />
+                  Log work
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <>
+              <DaySummaryCard summary={summary} />
 
-            <LayoutGroup>
-              <div className="relative flex flex-col gap-5">
-                <AnimatePresence initial={false} mode="popLayout">
-                  {groups.map((group) => (
-                    <motion.section
-                      key={group.key}
-                      layout="position"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      aria-label={group.project?.name ?? "General"}
-                    >
-                      <header className="mb-2 flex items-center gap-2 px-1">
-                        {group.project ? (
-                          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: group.project.colorHex }} />
-                        ) : (
-                          <InboxIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                        )}
-                        <h2 className="truncate text-sm font-semibold">{group.project?.name ?? "General"}</h2>
-                        {group.project?.isArchived && (
-                          <Badge variant="outline" className="text-[10px]">
-                            Archived
-                          </Badge>
-                        )}
-                        {group.loggedMinutes > 0 && (
-                          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                            {formatDuration(group.loggedMinutes)}
-                          </span>
-                        )}
-                      </header>
-                      <ul className="relative flex flex-col gap-1.5">
-                        <AnimatePresence initial={false} mode="popLayout">
-                          {group.logs.map((log) => (
-                            <WorkLogItem
-                              key={log.id}
-                              log={log}
-                              swipeEnabled={swipeEnabled}
-                              onToggle={() => changeStatus(log, toggledStatus(log.status))}
-                              onStatusChange={(status) => changeStatus(log, status)}
-                              onEdit={() => {
-                                setEditing(log);
-                                setEditOpen(true);
-                              }}
-                              onDelete={() => remove(log)}
-                            />
-                          ))}
-                        </AnimatePresence>
-                      </ul>
-                    </motion.section>
-                  ))}
-                </AnimatePresence>
-              </div>
-            </LayoutGroup>
+              <LayoutGroup>
+                <div className="relative flex flex-col gap-5">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {groups.map((group) => (
+                      <motion.section
+                        key={group.key}
+                        layout="position"
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        aria-label={group.project?.name ?? "General"}
+                      >
+                        <header className="mb-2 flex items-center gap-2 px-1">
+                          {group.project ? (
+                            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: group.project.colorHex }} />
+                          ) : (
+                            <InboxIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                          )}
+                          <h2 className="truncate text-sm font-semibold">{group.project?.name ?? "General"}</h2>
+                          {group.project?.isArchived && (
+                            <Badge variant="outline" className="text-[10px]">
+                              Archived
+                            </Badge>
+                          )}
+                          {group.loggedMinutes > 0 && (
+                            <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                              {formatDuration(group.loggedMinutes)}
+                            </span>
+                          )}
+                        </header>
+                        <ul className="relative flex flex-col gap-1.5">
+                          <AnimatePresence initial={false} mode="popLayout">
+                            {group.logs.map((log) => (
+                              <WorkLogItem
+                                key={log.id}
+                                log={log}
+                                swipeEnabled={swipeEnabled}
+                                onToggle={() => changeStatus(log, toggledStatus(log.status))}
+                                onStatusChange={(status) => changeStatus(log, status)}
+                                onEdit={() => {
+                                  setEditing(log);
+                                  setEditOpen(true);
+                                }}
+                                onDelete={() => remove(log)}
+                              />
+                            ))}
+                          </AnimatePresence>
+                        </ul>
+                      </motion.section>
+                    ))}
+                  </AnimatePresence>
+                </div>
+              </LayoutGroup>
 
-            <motion.div layout="position" className="flex flex-col items-center gap-3">
-              <button
-                type="button"
-                onClick={() => openQuickEntry({ date })}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
-              >
-                <PlusIcon className="size-4" />
-                Add to {dayName}
-              </button>
-              {swipeEnabled && (
-                <p className="text-xs text-muted-foreground">Swipe an entry right to complete it, left to delete it.</p>
-              )}
-            </motion.div>
-          </>
-        )}
-      </motion.div>
+              <motion.div layout="position" className="flex flex-col items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => openQuickEntry({ date })}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                >
+                  <PlusIcon className="size-4" />
+                  Add to {dayName}
+                </button>
+                {swipeEnabled && (
+                  <p className="text-xs text-muted-foreground">Swipe an entry right to complete it, left to delete it.</p>
+                )}
+              </motion.div>
+            </>
+          )}
+        </motion.div>
+      </div>
 
       <WorkLogEditDialog open={editOpen} onOpenChange={setEditOpen} log={editing} today={today} />
     </div>

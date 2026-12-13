@@ -10,8 +10,8 @@ export function AuthCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="w-full shadow-xl shadow-black/5">
-      <CardHeader className="text-center">
+    <Card className="w-full animate-enter shadow-xl shadow-black/5 [--stagger:1]">
+      <CardHeader className="animate-enter text-center [--stagger:2]">
         <CardTitle className="text-xl">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>

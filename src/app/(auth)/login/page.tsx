@@ -23,7 +23,7 @@ export default function LoginPage() {
           <SocialSignIn />
         </Suspense>
       </AuthCard>
-      <p className="text-sm text-muted-foreground">
+      <p className="animate-enter text-sm text-muted-foreground [--stagger:7]">
         New to Dailo?{" "}
         <Link href="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
           Create an account

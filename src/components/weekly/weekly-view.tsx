@@ -67,7 +67,7 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, markdow
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex items-end justify-between gap-4">
+      <header className="flex animate-enter items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="truncate text-sm text-muted-foreground">{weekDistanceLabel(targetWeek, currentWeekStart)}</p>
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -105,65 +105,68 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, markdow
         </div>
       </header>
 
-      <motion.div
-        key={weekStart}
-        initial={{ opacity: 0, x: direction * 24 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.35, ease: easeOutExpo }}
-        aria-busy={navigating}
-        className={cn("flex flex-col gap-5 transition-opacity", navigating && "pointer-events-none opacity-50")}
-      >
-        {matrix.entryCount === 0 ? (
-          <Empty className="rounded-2xl border border-dashed py-14">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <CalendarRangeIcon />
-              </EmptyMedia>
-              <EmptyTitle>Nothing logged this week</EmptyTitle>
-              <EmptyDescription>Entries you log for {formatWeekRange(weekStart)} roll up here by project and day.</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button onClick={() => openQuickEntry({ date: quickEntryDate })}>
-                <PlusIcon />
-                Log work
-              </Button>
-            </EmptyContent>
-          </Empty>
-        ) : (
-          <>
-            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Stat label="Logged" value={formatDuration(matrix.totalMinutes)} />
-              <Stat
-                label="Per active day"
-                value={activeDays ? formatDuration(Math.round(matrix.totalMinutes / activeDays)) : "–"}
-                hint={`${activeDays} of 7 days`}
-              />
-              <Stat
-                label="Busiest day"
-                value={matrix.dayTotals[busiest] ? formatDateKey(matrix.days[busiest], { weekday: "long" }) : "–"}
-                hint={matrix.dayTotals[busiest] ? formatDuration(matrix.dayTotals[busiest]) : undefined}
-              />
-              <Stat
-                label="Planned"
-                value={matrix.plannedMinutes ? formatDuration(matrix.plannedMinutes) : "–"}
-                hint={matrix.plannedMinutes ? "still to do" : undefined}
-              />
-            </dl>
+      {/* CSS animations override Motion's inline styles, so the one-time entrance can't sit on the keyed content. */}
+      <div className="animate-enter [--stagger:1]">
+        <motion.div
+          key={weekStart}
+          initial={{ opacity: 0, x: direction * 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.35, ease: easeOutExpo }}
+          aria-busy={navigating}
+          className={cn("flex flex-col gap-5 transition-opacity", navigating && "pointer-events-none opacity-50")}
+        >
+          {matrix.entryCount === 0 ? (
+            <Empty className="rounded-2xl border border-dashed py-14">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <CalendarRangeIcon />
+                </EmptyMedia>
+                <EmptyTitle>Nothing logged this week</EmptyTitle>
+                <EmptyDescription>Entries you log for {formatWeekRange(weekStart)} roll up here by project and day.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button onClick={() => openQuickEntry({ date: quickEntryDate })}>
+                  <PlusIcon />
+                  Log work
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <>
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Stat label="Logged" value={formatDuration(matrix.totalMinutes)} />
+                <Stat
+                  label="Per active day"
+                  value={activeDays ? formatDuration(Math.round(matrix.totalMinutes / activeDays)) : "–"}
+                  hint={`${activeDays} of 7 days`}
+                />
+                <Stat
+                  label="Busiest day"
+                  value={matrix.dayTotals[busiest] ? formatDateKey(matrix.days[busiest], { weekday: "long" }) : "–"}
+                  hint={matrix.dayTotals[busiest] ? formatDuration(matrix.dayTotals[busiest]) : undefined}
+                />
+                <Stat
+                  label="Planned"
+                  value={matrix.plannedMinutes ? formatDuration(matrix.plannedMinutes) : "–"}
+                  hint={matrix.plannedMinutes ? "still to do" : undefined}
+                />
+              </dl>
 
-            <Distribution matrix={matrix} />
+              <Distribution matrix={matrix} />
 
-            <section aria-labelledby="weekly-breakdown" className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 id="weekly-breakdown" className="text-sm font-semibold">
-                  By project and day
-                </h2>
-                <MarkdownExport markdown={markdown} filename={`dailo-${isoWeekKey(weekStart)}.md`} />
-              </div>
-              <WeeklyMatrix matrix={matrix} today={today} />
-            </section>
-          </>
-        )}
-      </motion.div>
+              <section aria-labelledby="weekly-breakdown" className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 id="weekly-breakdown" className="text-sm font-semibold">
+                    By project and day
+                  </h2>
+                  <MarkdownExport markdown={markdown} filename={`dailo-${isoWeekKey(weekStart)}.md`} />
+                </div>
+                <WeeklyMatrix matrix={matrix} today={today} />
+              </section>
+            </>
+          )}
+        </motion.div>
+      </div>
     </div>
   );
 }

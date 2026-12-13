@@ -24,7 +24,7 @@ async function SettingsSections() {
   const hasChannels = settings.devices.length > 0 || Boolean(settings.telegramChatId || settings.webhookPreview);
 
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
+    <div className="stagger-enter flex max-w-2xl flex-col gap-4">
       <ReminderSettings
         reminderEnabled={settings.reminderEnabled}
         reminderTime={settings.reminderTime}

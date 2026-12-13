@@ -13,7 +13,11 @@ export const metadata: Metadata = { title: "Projects" };
 async function ProjectList() {
   const user = await requireUser();
   const projects = await listProjectsWithStats(user.id, startOfIsoWeek(todayKey(user.timezone)));
-  return <ProjectsManager projects={projects} />;
+  return (
+    <div className="animate-enter [--stagger:1]">
+      <ProjectsManager projects={projects} />
+    </div>
+  );
 }
 
 function ProjectListSkeleton() {

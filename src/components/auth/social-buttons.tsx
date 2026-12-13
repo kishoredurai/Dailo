@@ -8,7 +8,7 @@ import { FieldSeparator } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
 import type { SocialProvider } from "@/lib/auth-providers";
-import { safeRedirectPath } from "@/lib/redirects";
+import { welcomePath } from "@/lib/redirects";
 
 const PROVIDERS: Record<SocialProvider, { label: string; Icon: typeof GitHubIcon }> = {
   github: { label: "GitHub", Icon: GitHubIcon },
@@ -22,7 +22,7 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
     setPending(provider);
     const { error } = await authClient.signIn.social({
       provider,
-      callbackURL: safeRedirectPath(new URLSearchParams(window.location.search).get("next")),
+      callbackURL: welcomePath(new URLSearchParams(window.location.search).get("next")),
       errorCallbackURL: "/login?error=oauth",
     });
     if (error) {
@@ -32,7 +32,7 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex animate-enter flex-col gap-4 [--stagger:6]">
       <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">or continue with</FieldSeparator>
       <div className="grid auto-cols-fr grid-flow-col gap-2">
         {providers.map((provider) => {

@@ -19,7 +19,7 @@ export default function RegisterPage() {
           <SocialSignIn />
         </Suspense>
       </AuthCard>
-      <p className="text-sm text-muted-foreground">
+      <p className="animate-enter text-sm text-muted-foreground [--stagger:8]">
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-foreground underline-offset-4 hover:underline">
           Sign in

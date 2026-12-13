@@ -3,7 +3,7 @@ import { z } from "zod";
 import { formatDuration } from "@/lib/duration";
 import { randomId } from "@/lib/ids";
 import { projectInputSchema, projectSlug } from "@/lib/projects";
-import { safeRedirectPath } from "@/lib/redirects";
+import { postSignInPath, safeRedirectPath, welcomePath } from "@/lib/redirects";
 
 describe("safeRedirectPath", () => {
   it("allows same-origin paths", () => {
@@ -17,6 +17,33 @@ describe("safeRedirectPath", () => {
       expect(safeRedirectPath(next)).toBe("/");
     },
   );
+});
+
+describe("postSignInPath", () => {
+  it("keeps safe app paths", () => {
+    expect(postSignInPath("/weekly?week=2026-W50")).toBe("/weekly?week=2026-W50");
+    expect(postSignInPath("/login-history")).toBe("/login-history");
+  });
+
+  it.each(["/login", "/register?x=1", "/welcome", "/welcome/", "/welcome?next=%2Fwelcome", "//evil.com", null])(
+    "goes home instead of %j",
+    (next) => {
+      expect(postSignInPath(next)).toBe("/");
+    },
+  );
+});
+
+describe("welcomePath", () => {
+  it("carries the destination through the welcome screen", () => {
+    expect(welcomePath("/projects")).toBe("/welcome?next=%2Fprojects");
+    expect(welcomePath("/weekly?week=2026-W50")).toBe("/welcome?next=%2Fweekly%3Fweek%3D2026-W50");
+  });
+
+  it("drops the destination when it's home or unsafe", () => {
+    expect(welcomePath(null)).toBe("/welcome");
+    expect(welcomePath("/")).toBe("/welcome");
+    expect(welcomePath("https://evil.com")).toBe("/welcome");
+  });
 });
 
 describe("projectSlug", () => {
