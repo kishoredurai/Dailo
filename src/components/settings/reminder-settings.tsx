@@ -11,17 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { updateReminderSettings } from "@/lib/actions/settings";
+import { formatTimestamp } from "@/lib/dates";
 import type { ReminderSettingsInput } from "@/lib/reminders";
 
 type ReminderSettingsProps = ReminderSettingsInput & {
   lastReminderSentAt: string | null;
   hasChannels: boolean;
 };
-
-const formatSentAt = (iso: string, timeZone: string) =>
-  new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(
-    new Date(iso),
-  );
 
 export function ReminderSettings({ lastReminderSentAt, hasChannels, ...initial }: ReminderSettingsProps) {
   const id = useId();
@@ -110,7 +106,7 @@ export function ReminderSettings({ lastReminderSentAt, hasChannels, ...initial }
           </span>
         ) : (
           <span>
-            {lastReminderSentAt ? `Last reminder: ${formatSentAt(lastReminderSentAt, values.timezone)}` : "No reminders sent yet."}
+            {lastReminderSentAt ? `Last reminder: ${formatTimestamp(lastReminderSentAt, values.timezone)}` : "No reminders sent yet."}
           </span>
         )}
         <AnimatePresence mode="wait" initial={false}>

@@ -11,8 +11,10 @@ call() {
   echo
 }
 
-echo "Calling ${BASE_URL} cron routes every 15 minutes"
+echo "Calling ${BASE_URL} cron routes: reminders every 15 minutes, backups at 02:00 UTC"
 while true; do
   sleep $((900 - $(date +%s) % 900))
+  tick=$(date -u +%H:%M)
   call /api/cron/reminders
+  if [ "$tick" = "02:00" ]; then call /api/cron/backup; fi
 done

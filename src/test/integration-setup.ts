@@ -13,8 +13,8 @@ const { db } = await import("@/db");
 
 // The real module reads Better Auth cookies from the request; tests pick the user directly.
 vi.mock("@/lib/session", async () => {
-  const { currentTestUser } = await import("@/test/session");
-  return { requireUser: async () => currentTestUser(), getSession: async () => null };
+  const { currentTestUser, testSession } = await import("@/test/session");
+  return { requireUser: async () => currentTestUser(), getSession: async () => testSession() };
 });
 
 // refresh() only works inside a real Server Action request.

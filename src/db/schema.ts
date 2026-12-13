@@ -36,6 +36,8 @@ export const users = pgTable("users", {
   activeBackupProvider: backupProviderEnum("active_backup_provider").default("NONE").notNull(),
   encryptedBackupConfig: text("encrypted_backup_config"),
   lastBackupAt: timestamp("last_backup_at"),
+  // Why the most recent backup failed; cleared by the next success.
+  lastBackupError: text("last_backup_error"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")

@@ -18,6 +18,9 @@
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@google-cloud/storage": "^9.0.0",
+    "@octokit/rest": "^22.0.1",
     "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",

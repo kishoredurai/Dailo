@@ -1,4 +1,5 @@
-import { BlockList, isIP } from "node:net";
+import { lookup } from "node:dns";
+import { BlockList, isIP, type LookupFunction } from "node:net";
 
 /** Loopback, private, link-local (cloud metadata), CGNAT, documentation, multicast and reserved ranges. */
 const NON_PUBLIC = new BlockList();
@@ -40,3 +41,21 @@ export function isPublicAddress(address: string): boolean {
   if (family === 0) return false;
   return !NON_PUBLIC.check(address, family === 4 ? "ipv4" : "ipv6");
 }
+
+/** Node skips `lookup` for IP-literal hosts, so publicLookup can't catch these; check them up front. */
+export function hasPrivateIpHost(url: URL): boolean {
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  return isIP(host) !== 0 && !isPublicAddress(host);
+}
+
+/** Resolves like dns.lookup but refuses private addresses, checked on the connection actually made. */
+export const publicLookup: LookupFunction = (hostname, options, callback) => {
+  lookup(hostname, { ...options, all: true }, (error, addresses) => {
+    if (error) return callback(error, []);
+    if (addresses.length === 0 || addresses.some((entry) => !isPublicAddress(entry.address))) {
+      return callback(Object.assign(new Error(`${hostname} resolves to a private address`), { code: "EPRIVATE" }), []);
+    }
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+};

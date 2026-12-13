@@ -1,9 +1,7 @@
 import "server-only";
-import { lookup } from "node:dns";
 import { request } from "node:https";
-import { isIP, type LookupFunction } from "node:net";
 import { cacheLife } from "next/cache";
-import { isPublicAddress } from "@/lib/net";
+import { hasPrivateIpHost, publicLookup } from "@/lib/net";
 
 /** A delivery failure whose message is safe to show to the user. */
 export class AlertError extends Error {}
@@ -67,24 +65,11 @@ export async function sendTelegram(chatId: string, message: AlertMessage): Promi
   throw new AlertError(TELEGRAM_ERRORS.find(([pattern]) => pattern.test(description))?.[1] ?? `Telegram said: ${description}`);
 }
 
-/** Resolves like dns.lookup but refuses private addresses, checked on the connection actually made. */
-const publicLookup: LookupFunction = (hostname, options, callback) => {
-  lookup(hostname, { ...options, all: true }, (error, addresses) => {
-    if (error) return callback(error, []);
-    if (addresses.length === 0 || addresses.some((entry) => !isPublicAddress(entry.address))) {
-      return callback(Object.assign(new Error(`${hostname} resolves to a private address`), { code: "EPRIVATE" }), []);
-    }
-    if (options.all) return callback(null, addresses);
-    callback(null, addresses[0].address, addresses[0].family);
-  });
-};
-
 /** POSTs JSON to a user-supplied URL without following redirects or reaching private networks. */
 export async function sendWebhook(url: string, payload: Record<string, unknown>): Promise<void> {
   const target = new URL(url);
   if (target.protocol !== "https:") throw new AlertError("Webhook URLs must start with https://.");
-  const host = target.hostname.replace(/^\[|\]$/g, "");
-  if (isIP(host) && !isPublicAddress(host)) throw new AlertError("That URL points to a private network address.");
+  if (hasPrivateIpHost(target)) throw new AlertError("That URL points to a private network address.");
 
   const body = JSON.stringify(payload);
   const status = await new Promise<number>((resolve, reject) => {

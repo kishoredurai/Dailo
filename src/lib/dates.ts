@@ -135,6 +135,18 @@ export function formatDateKey(key: string, options: Intl.DateTimeFormatOptions):
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(parseDateKey(key));
 }
 
+/** "Sun, Dec 13, 8:30 PM" in the given zone, so server and browser render the same text. */
+export function formatTimestamp(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
 /** "Dec 7 – 13, 2026", "Nov 30 – Dec 6, 2026" or "Dec 28, 2026 – Jan 3, 2027". */
 export function formatWeekRange(weekStart: string): string {
   const weekEnd = addDays(weekStart, 6);

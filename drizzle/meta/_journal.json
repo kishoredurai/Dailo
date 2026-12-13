@@ -15,6 +15,13 @@
       "when": 1797185036281,
       "tag": "0001_reminder_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797185817498,
+      "tag": "0002_backup_status",
+      "breakpoints": true
     }
   ]
 }
