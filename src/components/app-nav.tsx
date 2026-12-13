@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDaysIcon, type LucideIcon } from "lucide-react";
+import { CalendarDaysIcon, FolderKanbanIcon, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,7 +8,10 @@ import { cn } from "@/lib/utils";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
 
-export const NAV_ITEMS: NavItem[] = [{ href: "/", label: "Today", icon: CalendarDaysIcon }];
+export const NAV_ITEMS: NavItem[] = [
+  { href: "/", label: "Today", icon: CalendarDaysIcon },
+  { href: "/projects", label: "Projects", icon: FolderKanbanIcon },
+];
 
 const spring = { type: "spring", bounce: 0.18, duration: 0.5 } as const;
 
