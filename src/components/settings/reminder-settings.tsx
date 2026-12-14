@@ -93,7 +93,7 @@ export function ReminderSettings({ lastReminderSentAt, hasChannels, ...initial }
             <Field>
               <FieldLabel htmlFor={`${id}-timezone`}>Time zone</FieldLabel>
               <TimezonePicker id={`${id}-timezone`} value={values.timezone} onChange={(timezone) => update({ timezone })} />
-              <FieldDescription>Also decides when your day starts in Today and Weekly.</FieldDescription>
+              <FieldDescription>Also decides when your day starts in Today and Reports.</FieldDescription>
             </Field>
           </div>
         </FieldGroup>

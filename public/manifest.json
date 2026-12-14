@@ -16,7 +16,7 @@
   ],
   "shortcuts": [
     { "name": "Log work", "short_name": "Log", "url": "/#log" },
-    { "name": "This week", "short_name": "Weekly", "url": "/weekly" },
-    { "name": "This month", "short_name": "Calendar", "url": "/calendar" }
+    { "name": "This week", "short_name": "Week", "url": "/weekly" },
+    { "name": "This month", "short_name": "Month", "url": "/calendar" }
   ]
 }

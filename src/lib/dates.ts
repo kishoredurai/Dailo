@@ -137,6 +137,22 @@ export function startOfMonth(key: string): string {
   return `${key.slice(0, 7)}-01`;
 }
 
+/**
+ * Weeks counted from 1 in each month, as a month calendar shows them: the week
+ * holding the 1st is Week 1. A week that runs into the next month holds that
+ * month's 1st, so it's Week 1 of the later month.
+ */
+export function monthWeek(weekStart: string): { monthStart: string; week: number } {
+  const monthStart = startOfMonth(addDays(weekStart, 6));
+  return { monthStart, week: daysBetween(startOfIsoWeek(monthStart), weekStart) / 7 + 1 };
+}
+
+/** "Week 3 of December". */
+export function monthWeekLabel(weekStart: string): string {
+  const { monthStart, week } = monthWeek(weekStart);
+  return `Week ${week} of ${formatDateKey(monthStart, { month: "long" })}`;
+}
+
 /** First day of the month `months` away from the one containing `key`. */
 export function addMonths(key: string, months: number): string {
   const date = parseDateKey(key);

@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from "react";
 import { projectColor } from "@/components/time-summary";
 import { dayPeek, type Peek, PeekPopover, PeekSheet } from "@/components/weekly/logged-entries";
 import type { CalendarMonth } from "@/lib/calendar";
-import { formatDateKey, formatWeekRange, isoWeekKey, startOfIsoWeek } from "@/lib/dates";
+import { formatDateKey, formatWeekRange, startOfIsoWeek } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { dayHref, weekHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,6 @@ type CalendarDay = {
 };
 
 const longDay = (day: string) => formatDateKey(day, { weekday: "long", month: "long", day: "numeric" });
-const weekNumber = (weekStart: string) => Number(isoWeekKey(weekStart).slice(6));
 
 function dayLabel(day: CalendarDay) {
   if (day.entries.length === 0) return `${longDay(day.date)}: nothing logged. Open the day`;
@@ -61,9 +60,10 @@ export function MonthGrid({ calendar, entries, today }: MonthGridProps) {
       }),
     );
   }, [grid, entries, monthStart]);
+  // Weeks count from 1 in every month: the first row holds the 1st.
   const rows = weeks.map((weekStart, index) => {
     const weekDays = days.slice(index * 7, index * 7 + 7);
-    return { weekStart, days: weekDays, minutes: weekDays.reduce((total, day) => total + day.minutes, 0) };
+    return { weekStart, week: index + 1, days: weekDays, minutes: weekDays.reduce((total, day) => total + day.minutes, 0) };
   });
   const maxDay = Math.max(1, ...grid.dayTotals);
   const currentWeekStart = startOfIsoWeek(today);
@@ -100,9 +100,9 @@ export function MonthGrid({ calendar, entries, today }: MonthGridProps) {
               <Link
                 href={weekHref(row.weekStart, currentWeekStart)}
                 className="flex flex-1 flex-col items-end justify-between rounded-lg p-2 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
-                aria-label={`Week ${weekNumber(row.weekStart)}, ${formatWeekRange(row.weekStart)}: ${row.minutes ? formatDuration(row.minutes) : "nothing logged"}. Open the week`}
+                aria-label={`Week ${row.week}, ${formatWeekRange(row.weekStart)}: ${row.minutes ? formatDuration(row.minutes) : "nothing logged"}. Open the week`}
               >
-                <span className="text-xs text-muted-foreground">W{weekNumber(row.weekStart)}</span>
+                <span className="text-xs text-muted-foreground">Week {row.week}</span>
                 {row.minutes ? (
                   <span className="font-semibold tabular-nums">{formatDuration(row.minutes)}</span>
                 ) : (
@@ -135,7 +135,7 @@ export function MonthGrid({ calendar, entries, today }: MonthGridProps) {
                 href={weekHref(row.weekStart, currentWeekStart)}
                 className="flex items-center gap-2 px-4 py-3 text-sm transition-colors active:bg-muted"
               >
-                <span className="shrink-0 font-medium">Week {weekNumber(row.weekStart)}</span>
+                <span className="shrink-0 font-medium">Week {row.week}</span>
                 <span className="truncate text-xs text-muted-foreground">{formatWeekRange(row.weekStart)}</span>
                 {row.minutes ? (
                   <span className="ml-auto shrink-0 font-semibold tabular-nums">{formatDuration(row.minutes)}</span>

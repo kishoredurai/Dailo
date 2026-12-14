@@ -7,7 +7,7 @@ import { parseMonthKey, startOfMonth, todayKey } from "@/lib/dates";
 import { listLogsInRange } from "@/lib/queries/work-logs";
 import { requireUser } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Calendar" };
+export const metadata: Metadata = { title: "Monthly report" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

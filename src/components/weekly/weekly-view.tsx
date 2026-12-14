@@ -14,7 +14,15 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { WeeklyMatrix } from "@/components/weekly-matrix";
 import { MarkdownExport } from "@/components/weekly/markdown-export";
 import { useArrowNavigation } from "@/hooks/use-arrow-navigation";
-import { addDays, formatDateKey, formatWeekRange, isoWeekKey, startOfMonth, weekDistanceLabel } from "@/lib/dates";
+import {
+  addDays,
+  formatDateKey,
+  formatWeekRange,
+  isoWeekKey,
+  monthWeekLabel,
+  startOfMonth,
+  weekDistanceLabel,
+} from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { isPlainClick } from "@/lib/events";
 import { monthHref, weekHref } from "@/lib/routes";
@@ -62,7 +70,6 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
     today: () => navigate(currentWeekStart),
   });
 
-  const weekNumber = Number(isoWeekKey(targetWeek).slice(6));
   const activeDays = matrix.dayTotals.filter(Boolean).length;
   const busiest = matrix.dayTotals.reduce((best, minutes, index) => (minutes > matrix.dayTotals[best] ? index : best), 0);
   const quickEntryDate = today >= weekStart && today <= addDays(weekStart, 6) ? today : weekStart;
@@ -78,7 +85,7 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
         <div className="min-w-0">
           <p className="truncate text-sm text-muted-foreground">{weekDistanceLabel(targetWeek, currentWeekStart)}</p>
           <h1 className="text-2xl font-semibold tracking-tight">
-            Week {weekNumber}
+            {monthWeekLabel(targetWeek)}
             <span className="block text-base font-normal text-muted-foreground sm:inline sm:text-2xl">
               <span className="hidden sm:inline"> · </span>
               {formatWeekRange(targetWeek)}

@@ -1,4 +1,4 @@
-import { formatDateKey, formatWeekRange, isoWeekKey, weekDays } from "@/lib/dates";
+import { formatDateKey, formatWeekRange, monthWeekLabel, weekDays } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { taggedLines } from "@/lib/entry-content";
 import type { DayLog, DayLogProject } from "@/lib/work-logs";
@@ -94,8 +94,7 @@ const escapeTableCell = (text: string) => text.replaceAll("|", "\\|");
 
 /** A shareable status report: a time table per project and day, then each project's entries. */
 export function weeklyMarkdown(matrix: WeeklyMatrix, entries: readonly DayLog[]): string {
-  const weekKey = isoWeekKey(matrix.weekStart);
-  const lines = [`# Week ${Number(weekKey.slice(6))} · ${formatWeekRange(matrix.weekStart)}`, ""];
+  const lines = [`# ${monthWeekLabel(matrix.weekStart)} · ${formatWeekRange(matrix.weekStart)}`, ""];
 
   if (matrix.entryCount === 0) {
     lines.push("Nothing logged this week.");

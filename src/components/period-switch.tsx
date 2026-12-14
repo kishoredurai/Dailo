@@ -1,30 +1,39 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-type PeriodSwitchProps = { active: "week" | "month"; weekHref: string; monthHref: string };
+type PeriodSwitchProps = {
+  active: "week" | "month";
+  weekHref: string;
+  monthHref: string;
+  /** Actions for the report, at the other end of the row. */
+  children?: React.ReactNode;
+};
 
-/** Weekly and Calendar share one tab on phones, where the tab bar has no room for both. */
-export function PeriodSwitch({ active, weekHref, monthHref }: PeriodSwitchProps) {
+/** Switches Reports between its Week and Month views. */
+export function PeriodSwitch({ active, weekHref, monthHref, children }: PeriodSwitchProps) {
   const options = [
     { value: "week", label: "Week", href: weekHref },
     { value: "month", label: "Month", href: monthHref },
   ] as const;
 
   return (
-    <nav aria-label="Period" className="grid animate-enter grid-cols-2 rounded-xl bg-muted p-1 text-sm font-medium md:hidden">
-      {options.map(({ value, label, href }) => (
-        <Link
-          key={value}
-          href={href}
-          aria-current={value === active ? "page" : undefined}
-          className={cn(
-            "rounded-lg py-1.5 text-center transition-colors",
-            value === active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <div className="flex animate-enter items-center gap-2">
+      <nav aria-label="Report period" className="grid flex-1 grid-cols-2 rounded-xl bg-muted p-1 text-sm font-medium sm:w-56 sm:flex-none">
+        {options.map(({ value, label, href }) => (
+          <Link
+            key={value}
+            href={href}
+            aria-current={value === active ? "page" : undefined}
+            className={cn(
+              "rounded-lg py-1.5 text-center transition-colors",
+              value === active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {children && <div className="ml-auto flex shrink-0 items-center gap-1">{children}</div>}
+    </div>
   );
 }

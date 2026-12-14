@@ -11,6 +11,8 @@ import {
   isoWeekKey,
   localTimeHHMM,
   monthDistanceLabel,
+  monthWeek,
+  monthWeekLabel,
   parseIsoWeekKey,
   parseMonthKey,
   relativeDayLabel,
@@ -89,6 +91,23 @@ describe("ISO weeks", () => {
     expect(parseIsoWeekKey("2025-W53")).toBeNull();
     expect(parseIsoWeekKey("2026-W00")).toBeNull();
     expect(parseIsoWeekKey("2026-50")).toBeNull();
+  });
+});
+
+describe("weeks of the month", () => {
+  it.each([
+    ["2026-12-14", "2026-12-01", 3, "Week 3 of December"],
+    ["2026-12-21", "2026-12-01", 4, "Week 4 of December"],
+    // Runs from November into December, so it holds December 1st.
+    ["2026-11-30", "2026-12-01", 1, "Week 1 of December"],
+    ["2026-12-28", "2027-01-01", 1, "Week 1 of January"],
+    // June 2026 starts on a Monday.
+    ["2026-06-01", "2026-06-01", 1, "Week 1 of June"],
+    ["2026-06-29", "2026-07-01", 1, "Week 1 of July"],
+    ["2026-06-22", "2026-06-01", 4, "Week 4 of June"],
+  ])("the week of %s is in %s as week %i", (weekStart, monthStart, week, label) => {
+    expect(monthWeek(weekStart)).toEqual({ monthStart, week });
+    expect(monthWeekLabel(weekStart)).toBe(label);
   });
 });
 

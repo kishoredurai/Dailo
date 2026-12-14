@@ -89,7 +89,7 @@ describe("weeklyMarkdown", () => {
 
     expect(weeklyMarkdown(matrix, entries)).toBe(
       [
-        "# Week 50 · Dec 7 – 13, 2026",
+        "# Week 2 of December · Dec 7 – 13, 2026",
         "",
         "**Logged:** 5h · **Entries:** 5",
         "",
@@ -165,7 +165,7 @@ describe("weeklyMarkdown", () => {
 
   it("says so when nothing was logged", () => {
     expect(weeklyMarkdown(buildWeeklyMatrix(WEEK_START, []), [])).toBe(
-      "# Week 50 · Dec 7 – 13, 2026\n\nNothing logged this week.\n",
+      "# Week 2 of December · Dec 7 – 13, 2026\n\nNothing logged this week.\n",
     );
   });
 });

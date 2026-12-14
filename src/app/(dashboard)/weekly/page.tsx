@@ -8,7 +8,7 @@ import { listLogsInRange } from "@/lib/queries/work-logs";
 import { requireUser } from "@/lib/session";
 import { buildWeeklyMatrix } from "@/lib/weekly";
 
-export const metadata: Metadata = { title: "Weekly" };
+export const metadata: Metadata = { title: "Weekly report" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
