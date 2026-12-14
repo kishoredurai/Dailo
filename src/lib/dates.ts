@@ -102,7 +102,12 @@ export function startOfIsoWeek(key: string): string {
 }
 
 export function weekDays(weekStart: string): string[] {
-  return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  return daysFrom(weekStart, addDays(weekStart, 6));
+}
+
+/** Every day from `from` to `to`, both included. */
+export function daysFrom(from: string, to: string): string[] {
+  return Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => addDays(from, i));
 }
 
 function isoWeekOneMonday(isoYear: number): number {
@@ -185,18 +190,23 @@ export function formatTimestamp(iso: string, timeZone: string): string {
 
 /** "Dec 7 – 13, 2026", "Nov 30 – Dec 6, 2026" or "Dec 28, 2026 – Jan 3, 2027". */
 export function formatWeekRange(weekStart: string): string {
-  const weekEnd = addDays(weekStart, 6);
+  return formatDayRange(weekStart, addDays(weekStart, 6));
+}
+
+/** Like formatWeekRange for any run of days; a single day is "Dec 14, 2026". */
+export function formatDayRange(from: string, to: string): string {
   const day = (key: string) => Number(key.slice(8));
   const month = (key: string) => formatDateKey(key, { month: "short" });
-  const [startYear, endYear] = [weekStart.slice(0, 4), weekEnd.slice(0, 4)];
+  const [startYear, endYear] = [from.slice(0, 4), to.slice(0, 4)];
 
+  if (from === to) return `${month(from)} ${day(from)}, ${startYear}`;
   if (startYear !== endYear) {
-    return `${month(weekStart)} ${day(weekStart)}, ${startYear} – ${month(weekEnd)} ${day(weekEnd)}, ${endYear}`;
+    return `${month(from)} ${day(from)}, ${startYear} – ${month(to)} ${day(to)}, ${endYear}`;
   }
-  if (weekStart.slice(5, 7) !== weekEnd.slice(5, 7)) {
-    return `${month(weekStart)} ${day(weekStart)} – ${month(weekEnd)} ${day(weekEnd)}, ${endYear}`;
+  if (from.slice(5, 7) !== to.slice(5, 7)) {
+    return `${month(from)} ${day(from)} – ${month(to)} ${day(to)}, ${endYear}`;
   }
-  return `${month(weekStart)} ${day(weekStart)} – ${day(weekEnd)}, ${endYear}`;
+  return `${month(from)} ${day(from)} – ${day(to)}, ${endYear}`;
 }
 
 /** Whole days from `from` to `to` (negative when `to` is earlier). */

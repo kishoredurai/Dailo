@@ -92,30 +92,30 @@ export function buildTimeMatrix(days: string[], cells: readonly WeeklyRollupCell
 
 const escapeTableCell = (text: string) => text.replaceAll("|", "\\|");
 
-/** A shareable status report: a time table per project and day, then each project's entries. */
+/** A shareable status report for the week: see timeReportMarkdown. */
 export function weeklyMarkdown(matrix: WeeklyMatrix, entries: readonly DayLog[]): string {
-  const lines = [`# ${monthWeekLabel(matrix.weekStart)} · ${formatWeekRange(matrix.weekStart)}`, ""];
+  const title = `${monthWeekLabel(matrix.weekStart)} · ${formatWeekRange(matrix.weekStart)}`;
+  return timeReportMarkdown(title, matrix, entries, "Nothing logged this week.");
+}
+
+/**
+ * A shareable status report: time per project (by day for a week or less), the
+ * blockers and notes, then each project's entries.
+ */
+export function timeReportMarkdown(title: string, matrix: TimeMatrix, entries: readonly DayLog[], empty: string): string {
+  const lines = [`# ${title}`, ""];
 
   if (matrix.entryCount === 0) {
-    lines.push("Nothing logged this week.");
+    lines.push(empty);
     return `${lines.join("\n")}\n`;
   }
 
   lines.push(`**Logged:** ${formatDuration(matrix.totalMinutes)} · **Entries:** ${matrix.entryCount}`, "");
+  lines.push(...(matrix.days.length <= 7 ? dayTable(matrix) : projectTable(matrix)), "");
 
-  const dayHeaders = matrix.days.map((day) => `${formatDateKey(day, { weekday: "short" })} ${Number(day.slice(8))}`);
-  lines.push(`| Project | ${dayHeaders.join(" | ")} | Total |`);
-  lines.push(`| --- | ${matrix.days.map(() => "---:").join(" | ")} | ---: |`);
-  for (const row of matrix.rows) {
-    const cells = row.minutesByDay.map((minutes) => (minutes ? formatDuration(minutes) : "–"));
-    lines.push(
-      `| ${escapeTableCell(row.project?.name ?? "General")} | ${cells.join(" | ")} | **${formatDuration(row.totalMinutes)}** |`,
-    );
-  }
-  const dayTotals = matrix.dayTotals.map((minutes) => (minutes ? `**${formatDuration(minutes)}**` : "–"));
-  lines.push(`| **Total** | ${dayTotals.join(" | ")} | **${formatDuration(matrix.totalMinutes)}** |`, "");
-
-  const dayLabel = (workDate: string) => formatDateKey(workDate, { weekday: "short", month: "short", day: "numeric" });
+  const spansYears = matrix.days[0].slice(0, 4) !== matrix.days[matrix.days.length - 1].slice(0, 4);
+  const dayLabel = (workDate: string) =>
+    formatDateKey(workDate, { weekday: "short", month: "short", day: "numeric", year: spansYears ? "numeric" : undefined });
 
   for (const [tag, heading] of [["blocker", "Blockers"], ["note", "Notes"]] as const) {
     const tagged = entries.flatMap((entry) =>
@@ -137,4 +137,36 @@ export function weeklyMarkdown(matrix: WeeklyMatrix, entries: readonly DayLog[])
   }
 
   return `${lines.join("\n").trimEnd()}\n`;
+}
+
+/** Time per project and day, for a week or less. */
+function dayTable(matrix: TimeMatrix): string[] {
+  const dayHeaders = matrix.days.map((day) => `${formatDateKey(day, { weekday: "short" })} ${Number(day.slice(8))}`);
+  const lines = [`| Project | ${dayHeaders.join(" | ")} | Total |`, `| --- | ${matrix.days.map(() => "---:").join(" | ")} | ---: |`];
+  for (const row of matrix.rows) {
+    const cells = row.minutesByDay.map((minutes) => (minutes ? formatDuration(minutes) : "–"));
+    lines.push(
+      `| ${escapeTableCell(row.project?.name ?? "General")} | ${cells.join(" | ")} | **${formatDuration(row.totalMinutes)}** |`,
+    );
+  }
+  const dayTotals = matrix.dayTotals.map((minutes) => (minutes ? `**${formatDuration(minutes)}**` : "–"));
+  lines.push(`| **Total** | ${dayTotals.join(" | ")} | **${formatDuration(matrix.totalMinutes)}** |`);
+  return lines;
+}
+
+/** Time per project, with how many days had some and its share, for longer stretches. */
+function projectTable(matrix: TimeMatrix): string[] {
+  const share = (minutes: number) =>
+    matrix.totalMinutes ? `${Math.round((minutes / matrix.totalMinutes) * 100)}%` : "–";
+  const activeDays = (minutesByDay: number[]) => minutesByDay.filter(Boolean).length;
+  const lines = ["| Project | Hours | Days | Share |", "| --- | ---: | ---: | ---: |"];
+  for (const row of matrix.rows) {
+    lines.push(
+      `| ${escapeTableCell(row.project?.name ?? "General")} | ${formatDuration(row.totalMinutes)} | ${activeDays(row.minutesByDay)} | ${share(row.totalMinutes)} |`,
+    );
+  }
+  lines.push(
+    `| **Total** | **${formatDuration(matrix.totalMinutes)}** | **${activeDays(matrix.dayTotals)}** | **${share(matrix.totalMinutes)}** |`,
+  );
+  return lines;
 }

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { addDays, relativeDayLabel } from "@/lib/dates";
+import { addDays, daysBetween, relativeDayLabel } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 function keyToLocalDate(key: string) {
@@ -54,6 +54,7 @@ export function DatePicker({ value, today, onChange, min, max, id, variant = "gh
         >
           <CalendarIcon />
           {relativeDayLabel(value, today)}
+          {Math.abs(daysBetween(today, value)) > 1 && value.slice(0, 4) !== today.slice(0, 4) && `, ${value.slice(0, 4)}`}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto p-0">

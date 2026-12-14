@@ -9,6 +9,7 @@ import { easeOutExpo } from "@/components/motion/fade-in";
 import { useQuickEntry } from "@/components/quick-entry-provider";
 import { Button } from "@/components/ui/button";
 import { PeriodSwitch } from "@/components/period-switch";
+import { ReportDownload } from "@/components/report-download";
 import { projectCountLabel, Stat, TimeDistribution } from "@/components/time-summary";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { WeeklyMatrix } from "@/components/weekly-matrix";
@@ -19,6 +20,7 @@ import {
   formatDateKey,
   formatWeekRange,
   isoWeekKey,
+  monthWeek,
   monthWeekLabel,
   startOfMonth,
   weekDistanceLabel,
@@ -74,14 +76,18 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
   const busiest = matrix.dayTotals.reduce((best, minutes, index) => (minutes > matrix.dayTotals[best] ? index : best), 0);
   const weekEnd = addDays(weekStart, 6);
   const logDate = today >= weekStart && today <= weekEnd ? today : firstEditableDay(weekStart, weekEnd, today);
+  // The month the heading counts this week in.
+  const { monthStart } = monthWeek(weekStart);
 
   return (
     <div className="flex flex-col gap-5">
       <PeriodSwitch
         active="week"
         weekHref={weekHref(weekStart, currentWeekStart)}
-        monthHref={monthHref(startOfMonth(addDays(weekStart, 3)), startOfMonth(today))}
-      />
+        monthHref={monthHref(monthStart, startOfMonth(today))}
+      >
+        <ReportDownload today={today} weekStart={weekStart} monthStart={monthStart} initial="week" />
+      </PeriodSwitch>
       <header className="flex animate-enter items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="truncate text-sm text-muted-foreground">{weekDistanceLabel(targetWeek, currentWeekStart)}</p>

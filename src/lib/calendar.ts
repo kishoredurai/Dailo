@@ -1,4 +1,4 @@
-import { addDays, addMonths, daysBetween, startOfIsoWeek } from "@/lib/dates";
+import { addDays, addMonths, daysFrom, startOfIsoWeek } from "@/lib/dates";
 import { buildTimeMatrix, rollupEntries, type TimeMatrix } from "@/lib/weekly";
 import type { DayLog } from "@/lib/work-logs";
 
@@ -20,7 +20,7 @@ export function monthGrid(monthStart: string): { start: string; end: string } {
 
 export function buildCalendarMonth(monthStart: string, entries: readonly DayLog[]): CalendarMonth {
   const { start, end } = monthGrid(monthStart);
-  const days = Array.from({ length: daysBetween(start, end) + 1 }, (_, index) => addDays(start, index));
+  const days = daysFrom(start, end);
   const cells = rollupEntries(entries);
   const monthPrefix = monthStart.slice(0, 7);
 

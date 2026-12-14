@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { MonthGrid } from "@/components/calendar/month-grid";
 import { easeOutExpo } from "@/components/motion/fade-in";
 import { PeriodSwitch } from "@/components/period-switch";
+import { ReportDownload } from "@/components/report-download";
 import { useQuickEntry } from "@/components/quick-entry-provider";
 import { projectCountLabel, Stat, TimeDistribution } from "@/components/time-summary";
 import { Button } from "@/components/ui/button";
@@ -64,16 +65,15 @@ export function CalendarView({ monthStart, currentMonthStart, today, entries }: 
   const activeDays = month.dayTotals.filter(Boolean).length;
   const busiest = month.dayTotals.reduce((best, minutes, index) => (minutes > month.dayTotals[best] ? index : best), 0);
   const todayInMonth = today.startsWith(monthStart.slice(0, 7));
+  const weekStart = startOfIsoWeek(todayInMonth ? today : monthStart);
   const monthName = formatDateKey(monthStart, { month: "long" });
   const logDate = todayInMonth ? today : firstEditableDay(monthStart, month.days[month.days.length - 1], today);
 
   return (
     <div className="flex flex-col gap-5">
-      <PeriodSwitch
-        active="month"
-        weekHref={weekHref(startOfIsoWeek(todayInMonth ? today : monthStart), startOfIsoWeek(today))}
-        monthHref={monthHref(monthStart, currentMonthStart)}
-      />
+      <PeriodSwitch active="month" weekHref={weekHref(weekStart, startOfIsoWeek(today))} monthHref={monthHref(monthStart, currentMonthStart)}>
+        <ReportDownload today={today} weekStart={weekStart} monthStart={monthStart} initial="month" />
+      </PeriodSwitch>
       <header className="flex animate-enter items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="truncate text-sm text-muted-foreground">{monthDistanceLabel(targetMonth, currentMonthStart)}</p>

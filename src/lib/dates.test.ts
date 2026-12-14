@@ -5,6 +5,8 @@ import {
   canonicalTimeZone,
   dayDistanceLabel,
   daysBetween,
+  daysFrom,
+  formatDayRange,
   formatWeekRange,
   greetingFor,
   isDateKey,
@@ -164,6 +166,20 @@ describe("formatWeekRange", () => {
     expect(formatWeekRange("2026-12-07")).toBe("Dec 7 – 13, 2026");
     expect(formatWeekRange("2026-11-30")).toBe("Nov 30 – Dec 6, 2026");
     expect(formatWeekRange("2026-12-28")).toBe("Dec 28, 2026 – Jan 3, 2027");
+  });
+});
+
+describe("formatDayRange / daysFrom", () => {
+  it("formats any run of days the same way", () => {
+    expect(formatDayRange("2026-12-01", "2026-12-14")).toBe("Dec 1 – 14, 2026");
+    expect(formatDayRange("2026-11-20", "2026-12-14")).toBe("Nov 20 – Dec 14, 2026");
+    expect(formatDayRange("2025-12-15", "2026-12-14")).toBe("Dec 15, 2025 – Dec 14, 2026");
+    expect(formatDayRange("2026-12-14", "2026-12-14")).toBe("Dec 14, 2026");
+  });
+
+  it("lists every day in a range", () => {
+    expect(daysFrom("2026-12-30", "2027-01-02")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(daysFrom("2026-12-14", "2026-12-14")).toEqual(["2026-12-14"]);
   });
 });
 
