@@ -28,7 +28,7 @@ import { isPlainClick } from "@/lib/events";
 import { monthHref, weekHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { type WeeklyMatrix as Matrix, weeklyMarkdown } from "@/lib/weekly";
-import type { DayLog } from "@/lib/work-logs";
+import { type DayLog, firstEditableDay, READ_ONLY_ENTRIES } from "@/lib/work-logs";
 
 type WeeklyViewProps = {
   weekStart: string;
@@ -72,7 +72,8 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
 
   const activeDays = matrix.dayTotals.filter(Boolean).length;
   const busiest = matrix.dayTotals.reduce((best, minutes, index) => (minutes > matrix.dayTotals[best] ? index : best), 0);
-  const quickEntryDate = today >= weekStart && today <= addDays(weekStart, 6) ? today : weekStart;
+  const weekEnd = addDays(weekStart, 6);
+  const logDate = today >= weekStart && today <= weekEnd ? today : firstEditableDay(weekStart, weekEnd, today);
 
   return (
     <div className="flex flex-col gap-5">
@@ -136,14 +137,20 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
                   <CalendarRangeIcon />
                 </EmptyMedia>
                 <EmptyTitle>Nothing logged this week</EmptyTitle>
-                <EmptyDescription>Entries you log for {formatWeekRange(weekStart)} roll up here by project and day.</EmptyDescription>
+                <EmptyDescription>
+                  {logDate
+                    ? `Entries you log for ${formatWeekRange(weekStart)} roll up here by project and day.`
+                    : READ_ONLY_ENTRIES}
+                </EmptyDescription>
               </EmptyHeader>
-              <EmptyContent>
-                <Button onClick={() => openQuickEntry({ date: quickEntryDate })}>
-                  <PlusIcon />
-                  Log work
-                </Button>
-              </EmptyContent>
+              {logDate && (
+                <EmptyContent>
+                  <Button onClick={() => openQuickEntry({ date: logDate })}>
+                    <PlusIcon />
+                    Log work
+                  </Button>
+                </EmptyContent>
+              )}
             </Empty>
           ) : (
             <>

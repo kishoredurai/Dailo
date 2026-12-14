@@ -1,6 +1,15 @@
 "use client";
 
-import { EllipsisIcon, InboxIcon, OctagonAlertIcon, PencilIcon, PlusIcon, StickyNoteIcon, Trash2Icon } from "lucide-react";
+import {
+  EllipsisIcon,
+  InboxIcon,
+  LockIcon,
+  OctagonAlertIcon,
+  PencilIcon,
+  PlusIcon,
+  StickyNoteIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { EntryContent } from "@/components/entries/entry-content";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +24,7 @@ import {
 import { formatDuration } from "@/lib/duration";
 import { countTags } from "@/lib/entry-content";
 import { cn } from "@/lib/utils";
-import type { DayLog } from "@/lib/work-logs";
+import { type DayLog, READ_ONLY_ENTRIES } from "@/lib/work-logs";
 
 /** How far a card must be dragged before letting go deletes it. */
 const SWIPE_THRESHOLD = 96;
@@ -27,21 +36,25 @@ export type ViewLog = DayLog & { pending?: boolean };
 type EntryCardProps = {
   entry: ViewLog;
   swipeEnabled: boolean;
+  /** Shown without any way to change it. */
+  readOnly?: boolean;
   onEdit: () => void;
   onAddMore: () => void;
   onDelete: () => void;
 };
 
 /** A day's entry for one project: its text with highlights, the time on it, and its actions. */
-export function EntryCard({ entry, swipeEnabled, onEdit, onAddMore, onDelete }: EntryCardProps) {
+export function EntryCard({ entry, swipeEnabled, readOnly = false, onEdit, onAddMore, onDelete }: EntryCardProps) {
   const x = useMotionValue(0);
   const deleteOpacity = useTransform(x, [-SWIPE_THRESHOLD, -16], [1, 0]);
   const name = entry.project?.name ?? "General";
   const tags = countTags(entry.content);
+  const swipeable = swipeEnabled && !readOnly;
+  const editable = !readOnly && !entry.pending;
 
   // Clicking the text edits it, unless the click was selecting text or following a link.
   function onBodyClick(event: React.MouseEvent) {
-    if (entry.pending || (event.target as HTMLElement).closest("a")) return;
+    if (!editable || (event.target as HTMLElement).closest("a")) return;
     if (window.getSelection()?.toString()) return;
     onEdit();
   }
@@ -56,7 +69,7 @@ export function EntryCard({ entry, swipeEnabled, onEdit, onAddMore, onDelete }: 
       className="relative"
       aria-label={`${name} entry`}
     >
-      {swipeEnabled && (
+      {swipeable && (
         <motion.div
           aria-hidden
           style={{ opacity: deleteOpacity }}
@@ -68,7 +81,7 @@ export function EntryCard({ entry, swipeEnabled, onEdit, onAddMore, onDelete }: 
       )}
 
       <motion.div
-        drag={swipeEnabled && !entry.pending ? "x" : false}
+        drag={swipeable && !entry.pending ? "x" : false}
         dragDirectionLock
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={{ left: 0.55, right: 0.05 }}
@@ -115,36 +128,43 @@ export function EntryCard({ entry, swipeEnabled, onEdit, onAddMore, onDelete }: 
           <span className="ml-auto shrink-0 text-xs font-medium tabular-nums">
             {entry.durationMinutes ? formatDuration(entry.durationMinutes) : "No time"}
           </span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                disabled={entry.pending}
-                className="-my-1 -mr-2 text-muted-foreground"
-                aria-label={`Actions for the ${name} entry`}
-              >
-                <EllipsisIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem onSelect={onEdit}>
-                <PencilIcon />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onAddMore}>
-                <PlusIcon />
-                Add more
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                <Trash2Icon />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {readOnly ? (
+            <span title={READ_ONLY_ENTRIES} className="-my-1 -mr-2 flex size-8 items-center justify-center text-muted-foreground">
+              <LockIcon className="size-3.5" aria-hidden />
+              <span className="sr-only">Read-only</span>
+            </span>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={entry.pending}
+                  className="-my-1 -mr-2 text-muted-foreground"
+                  aria-label={`Actions for the ${name} entry`}
+                >
+                  <EllipsisIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem onSelect={onEdit}>
+                  <PencilIcon />
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onAddMore}>
+                  <PlusIcon />
+                  Add more
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                  <Trash2Icon />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </header>
-        <div onClick={onBodyClick} className={cn("px-4 pt-1.5 pb-3.5", !entry.pending && "cursor-text")}>
+        <div onClick={onBodyClick} className={cn("px-4 pt-1.5 pb-3.5", editable && "cursor-text")}>
           <EntryContent content={entry.content} />
         </div>
       </motion.div>

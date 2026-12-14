@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { workLogs } from "@/db/schema";
 import { deleteWorkLog, getDayEntries, logWork, undoLogWork, updateWorkLog } from "@/lib/actions/work-logs";
@@ -10,6 +10,10 @@ import * as factories from "@/test/factories";
 import { signInAs } from "@/test/session";
 
 const NOT_FOUND = "That entry no longer exists.";
+const OUTSIDE_WINDOW = "Pick a day no more than 14 days before or after today.";
+const READ_ONLY = "Entries more than 14 days before or after today are read-only.";
+/** Monday, December 14 in Asia/Kolkata, the test users' time zone. */
+const NOW = new Date("2026-12-14T06:00:00Z");
 
 const work = {
   content: "- Fixed the login redirect",
@@ -22,9 +26,14 @@ let alice: CurrentUser;
 let bob: CurrentUser;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   alice = await factories.createUser({ name: "Alice" });
   bob = await factories.createUser({ name: "Bob" });
   signInAs(alice);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 async function findLog(id: string) {
@@ -151,6 +160,27 @@ describe("logWork", () => {
     expect((await logWork(work, "temp-123")).ok).toBe(false);
     expect(await db.select().from(workLogs)).toHaveLength(0);
   });
+
+  it("only takes days up to 14 days before or after today", async () => {
+    expect((await logWork({ ...work, workDate: "2026-11-30" })).ok).toBe(true);
+    expect((await logWork({ ...work, workDate: "2026-12-28" })).ok).toBe(true);
+    for (const workDate of ["2026-11-29", "2026-12-29"]) {
+      expect(await logWork({ ...work, workDate })).toEqual({
+        ok: false,
+        error: OUTSIDE_WINDOW,
+        fieldErrors: { workDate: [OUTSIDE_WINDOW] },
+      });
+    }
+    expect(await db.select().from(workLogs)).toHaveLength(2);
+  });
+
+  it("judges today by the user's own time zone", async () => {
+    // 06:00 UTC on December 14 is still December 13 in Los Angeles.
+    signInAs(await factories.createUser({ timezone: "America/Los_Angeles" }));
+
+    expect((await logWork({ ...work, workDate: "2026-12-27" })).ok).toBe(true);
+    expect((await logWork({ ...work, workDate: "2026-12-28" })).ok).toBe(false);
+  });
 });
 
 describe("undoLogWork", () => {
@@ -189,6 +219,14 @@ describe("undoLogWork", () => {
 
     expect(await undoLogWork(bobsLog.id, change)).toEqual({ ok: false, error: NOT_FOUND });
     expect(await findLog(bobsLog.id)).toBeDefined();
+  });
+
+  it("leaves entries more than 14 days old alone", async () => {
+    const old = await factories.createWorkLog(alice.id, { workDate: "2026-11-20", content: "Old", durationMinutes: 60 });
+    const change = { previous: null, next: { content: "Old", durationMinutes: 60 } };
+
+    expect(await undoLogWork(old.id, change)).toEqual({ ok: false, error: READ_ONLY });
+    expect(await findLog(old.id)).toBeDefined();
   });
 });
 
@@ -252,6 +290,19 @@ describe("updateWorkLog", () => {
     expect(await updateWorkLog(bobsLog.id, { ...work, content: "Edited" })).toEqual({ ok: false, error: NOT_FOUND });
     expect(await findLog(bobsLog.id)).toMatchObject({ content: "Bob's work" });
   });
+
+  it("can't change an entry more than 14 days old, or move one that far", async () => {
+    const old = await factories.createWorkLog(alice.id, { workDate: "2026-11-20", content: "Old" });
+    const recent = await factories.createWorkLog(alice.id, { workDate: "2026-12-10", content: "Recent" });
+
+    expect(await updateWorkLog(old.id, { ...work, content: "Edited" })).toEqual({ ok: false, error: READ_ONLY });
+    expect(await updateWorkLog(recent.id, { ...work, workDate: "2026-11-20" })).toMatchObject({
+      ok: false,
+      error: OUTSIDE_WINDOW,
+    });
+    expect(await findLog(old.id)).toMatchObject({ content: "Old", workDate: "2026-11-20" });
+    expect(await findLog(recent.id)).toMatchObject({ content: "Recent", workDate: "2026-12-10" });
+  });
 });
 
 describe("deleteWorkLog", () => {
@@ -267,6 +318,14 @@ describe("deleteWorkLog", () => {
 
     expect(await deleteWorkLog(bobsLog.id)).toEqual({ ok: false, error: NOT_FOUND });
     expect(await findLog(bobsLog.id)).toBeDefined();
+  });
+
+  it("can't delete an entry more than 14 days old", async () => {
+    const old = await factories.createWorkLog(alice.id, { workDate: "2026-11-29" });
+
+    expect(await deleteWorkLog(old.id)).toEqual({ ok: false, error: READ_ONLY });
+    expect(await findLog(old.id)).toBeDefined();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

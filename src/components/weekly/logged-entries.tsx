@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, InboxIcon, PencilIcon } from "lucide-react";
+import { ArrowRightIcon, InboxIcon, LockIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { entryProjectName } from "@/components/entries/entry-actions";
@@ -14,7 +14,7 @@ import { formatDuration } from "@/lib/duration";
 import { dayHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import type { WeeklyRow } from "@/lib/weekly";
-import { type DayLog, type DayLogProject, sortDayLogs } from "@/lib/work-logs";
+import { type DayLog, type DayLogProject, isEditableDate, READ_ONLY_ENTRIES, sortDayLogs } from "@/lib/work-logs";
 
 /** The entries behind one number on the weekly page. */
 export type Peek = {
@@ -206,6 +206,7 @@ function LoggedEntries({
 }) {
   const { openEntryEditor } = useQuickEntry();
   const single = peek.label === null && peek.entries.length === 1 ? peek.entries[0] : null;
+  const canEdit = (entry: DayLog) => isEditableDate(entry.workDate, today);
 
   function edit(entry: DayLog) {
     onDone();
@@ -237,14 +238,21 @@ function LoggedEntries({
                 <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
                   {entry.durationMinutes ? formatDuration(entry.durationMinutes) : "No time"}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => edit(entry)}
-                  aria-label={`Edit the ${entryProjectName(entry)} entry for ${longDay(entry.workDate)}`}
-                >
-                  <PencilIcon />
-                </Button>
+                {canEdit(entry) ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => edit(entry)}
+                    aria-label={`Edit the ${entryProjectName(entry)} entry for ${longDay(entry.workDate)}`}
+                  >
+                    <PencilIcon />
+                  </Button>
+                ) : (
+                  <span title={READ_ONLY_ENTRIES} className="flex size-6 items-center justify-center text-muted-foreground">
+                    <LockIcon className="size-3" aria-hidden />
+                    <span className="sr-only">Read-only</span>
+                  </span>
+                )}
               </div>
             )}
             <EntryContent content={entry.content} className="text-sm" />
@@ -253,12 +261,18 @@ function LoggedEntries({
       </ul>
       {(single || peek.day) && (
         <div className={cn("flex items-center gap-2 border-t py-2", inset)}>
-          {single && (
-            <Button variant="ghost" size="sm" onClick={() => edit(single)} className="-ml-1.5">
-              <PencilIcon />
-              Edit
-            </Button>
-          )}
+          {single &&
+            (canEdit(single) ? (
+              <Button variant="ghost" size="sm" onClick={() => edit(single)} className="-ml-1.5">
+                <PencilIcon />
+                Edit
+              </Button>
+            ) : (
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <LockIcon className="size-3" aria-hidden />
+                Read-only
+              </span>
+            ))}
           {peek.day && (
             <Button variant="ghost" size="sm" asChild className="-mr-1.5 ml-auto">
               <Link href={dayHref(peek.day, today)} onClick={onDone} aria-label={`Open ${longDay(peek.day)}`}>

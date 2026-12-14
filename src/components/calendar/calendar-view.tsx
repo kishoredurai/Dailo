@@ -18,7 +18,7 @@ import { formatDuration } from "@/lib/duration";
 import { isPlainClick } from "@/lib/events";
 import { monthHref, weekHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import type { DayLog } from "@/lib/work-logs";
+import { type DayLog, firstEditableDay } from "@/lib/work-logs";
 
 type CalendarViewProps = {
   monthStart: string;
@@ -65,6 +65,7 @@ export function CalendarView({ monthStart, currentMonthStart, today, entries }: 
   const busiest = month.dayTotals.reduce((best, minutes, index) => (minutes > month.dayTotals[best] ? index : best), 0);
   const todayInMonth = today.startsWith(monthStart.slice(0, 7));
   const monthName = formatDateKey(monthStart, { month: "long" });
+  const logDate = todayInMonth ? today : firstEditableDay(monthStart, month.days[month.days.length - 1], today);
 
   return (
     <div className="flex flex-col gap-5">
@@ -123,12 +124,14 @@ export function CalendarView({ monthStart, currentMonthStart, today, entries }: 
           className={cn("flex flex-col gap-5 transition-opacity", navigating && "pointer-events-none opacity-50")}
         >
           {month.entryCount === 0 ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed px-4 py-3">
+            <div className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-dashed px-4 py-3">
               <p className="text-sm text-muted-foreground">Nothing logged in {monthName}.</p>
-              <Button size="sm" onClick={() => openQuickEntry({ date: todayInMonth ? today : monthStart })}>
-                <PlusIcon />
-                Log work
-              </Button>
+              {logDate && (
+                <Button size="sm" onClick={() => openQuickEntry({ date: logDate })}>
+                  <PlusIcon />
+                  Log work
+                </Button>
+              )}
             </div>
           ) : (
             <>

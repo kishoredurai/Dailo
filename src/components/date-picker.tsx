@@ -22,18 +22,25 @@ type DatePickerProps = {
   value: string;
   today: string;
   onChange: (date: string) => void;
+  /** The earliest and latest days that can be picked. */
+  min?: string;
+  max?: string;
   id?: string;
   variant?: "ghost" | "outline";
   className?: string;
 };
 
 /** Picks a YYYY-MM-DD day key, with Today and Yesterday shortcuts. */
-export function DatePicker({ value, today, onChange, id, variant = "ghost", className }: DatePickerProps) {
+export function DatePicker({ value, today, onChange, min, max, id, variant = "ghost", className }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const pick = (date: string) => {
     onChange(date);
     setOpen(false);
   };
+  const yesterday = addDays(today, -1);
+  const inRange = (date: string) => (!min || date >= min) && (!max || date <= max);
+  const first = min ? keyToLocalDate(min) : undefined;
+  const last = max ? keyToLocalDate(max) : undefined;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -51,10 +58,10 @@ export function DatePicker({ value, today, onChange, id, variant = "ghost", clas
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto p-0">
         <div className="flex gap-1 border-b p-2">
-          <Button type="button" variant="outline" size="xs" onClick={() => pick(today)}>
+          <Button type="button" variant="outline" size="xs" disabled={!inRange(today)} onClick={() => pick(today)}>
             Today
           </Button>
-          <Button type="button" variant="outline" size="xs" onClick={() => pick(addDays(today, -1))}>
+          <Button type="button" variant="outline" size="xs" disabled={!inRange(yesterday)} onClick={() => pick(yesterday)}>
             Yesterday
           </Button>
         </div>
@@ -63,6 +70,9 @@ export function DatePicker({ value, today, onChange, id, variant = "ghost", clas
           selected={keyToLocalDate(value)}
           defaultMonth={keyToLocalDate(value)}
           onSelect={(date) => date && pick(localDateToKey(date))}
+          disabled={[...(first ? [{ before: first }] : []), ...(last ? [{ after: last }] : [])]}
+          startMonth={first}
+          endMonth={last}
           weekStartsOn={1}
         />
       </PopoverContent>

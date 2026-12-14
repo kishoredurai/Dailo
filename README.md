@@ -3,6 +3,7 @@
 A daily work log for people who juggle several projects. Type what you did, see where the week went, get a nudge when you forget, and keep a copy of everything in storage you own.
 
 - **Today**: one entry per project per day, written like a note in paragraphs or bulleted and numbered lists. Swipe an entry left to delete it on a phone.
+  - Work can be logged, edited or deleted for any day up to 14 days before or after today (in your time zone). Older entries stay visible but are read-only, and the date picker only offers days in that range. Restoring a backup isn't limited.
 - **Quick entry** (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>, or the + button on phones): `Fix invoice export @client-portal #1.5`
   - Time is in hours: `5` is five hours and `0.5` half an hour, and it's shown that way everywhere (`5.5h`). The Hours box is always visible; a new entry on a project starts at 8 hours, and general work or an addition to an entry starts at 0.
   - `@project` picks a project by name; a unique prefix like `@client` is enough.

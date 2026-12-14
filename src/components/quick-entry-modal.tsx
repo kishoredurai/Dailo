@@ -25,7 +25,7 @@ import { randomId } from "@/lib/ids";
 import { projectSlug } from "@/lib/projects";
 import { parseDuration } from "@/lib/quick-entry";
 import { cn } from "@/lib/utils";
-import type { DayLog, DayLogProject } from "@/lib/work-logs";
+import { type DayLog, type DayLogProject, editWindow, isEditableDate } from "@/lib/work-logs";
 
 const EntryEditor = lazy(() =>
   import("@/components/entries/entry-editor").then((module) => ({ default: module.EntryEditor })),
@@ -124,7 +124,12 @@ function EntryComposer({
   }, [activeProjects, editing]);
 
   const [today] = useState(() => todayKey(timezone));
-  const [date, setDate] = useState(() => (target.mode === "edit" ? target.entry.workDate : (target.date ?? today)));
+  const editable = editWindow(today);
+  // Opened from a day that's read-only, new work goes on today instead.
+  const [date, setDate] = useState(() => {
+    if (target.mode === "edit") return target.entry.workDate;
+    return target.date && isEditableDate(target.date, today) ? target.date : today;
+  });
   const [projectId, setProjectId] = useState<string | null>(() =>
     target.mode === "edit" ? (target.entry.project?.id ?? null) : (target.projectId ?? null),
   );
@@ -408,7 +413,7 @@ function EntryComposer({
         <ProjectPicker projects={projects} value={projectId} onChange={setProjectId} />
         <HoursField minutes={time} logged={!editing ? slotEntry?.durationMinutes : undefined} onChange={setTime} />
         <div className="ml-auto">
-          <DatePicker value={date} today={today} onChange={setDate} />
+          <DatePicker value={date} today={today} min={editable.first} max={editable.last} onChange={setDate} />
         </div>
       </div>
 

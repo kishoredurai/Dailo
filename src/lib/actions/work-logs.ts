@@ -7,17 +7,20 @@ import { db } from "@/db";
 import { isUniqueViolation } from "@/db/errors";
 import { projects, workLogs } from "@/db/schema";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
-import { isDateKey } from "@/lib/dates";
+import { isDateKey, todayKey } from "@/lib/dates";
 import { MAX_DURATION_MINUTES } from "@/lib/duration";
 import { appendContent, ENTRY_CONTENT_MAX } from "@/lib/entry-content";
 import { listDayLogs } from "@/lib/queries/work-logs";
-import { requireUser } from "@/lib/session";
+import { type CurrentUser, requireUser } from "@/lib/session";
 import {
   type DayLog,
   type EntryAddition,
   entryAdditionSchema,
   type EntryInput,
   entryInputSchema,
+  isEditableDate,
+  OUTSIDE_EDIT_WINDOW,
+  READ_ONLY_ENTRIES,
 } from "@/lib/work-logs";
 
 const idSchema = z.uuid();
@@ -39,6 +42,11 @@ const loggedChangeSchema = z.object({ previous: snapshotSchema.nullable(), next:
 function invalid(error: z.ZodError) {
   return fail(error.issues[0]?.message ?? INVALID, z.flattenError(error).fieldErrors);
 }
+
+const outsideWindow = () => fail(OUTSIDE_EDIT_WINDOW, { workDate: [OUTSIDE_EDIT_WINDOW] });
+
+/** Whether entries on `workDate` can still be changed, judged by the day it is where the user lives. */
+const canChange = (user: CurrentUser, workDate: string) => isEditableDate(workDate, todayKey(user.timezone));
 
 /** Projects are only assignable by their owner; archived ones stay valid for older entries. */
 async function ownsProject(userId: string, projectId: string | null) {
@@ -82,6 +90,7 @@ export async function logWork(
   const parsed = entryAdditionSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { content, projectId, durationMinutes, workDate } = parsed.data;
+  if (!canChange(user, workDate)) return outsideWindow();
   if (!(await ownsProject(user.id, projectId))) return fail(UNAVAILABLE_PROJECT);
 
   for (let attempt = 1; ; attempt++) {
@@ -138,11 +147,12 @@ export async function undoLogWork(
 
   const result = await db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ content: workLogs.content, durationMinutes: workLogs.durationMinutes })
+      .select({ content: workLogs.content, durationMinutes: workLogs.durationMinutes, workDate: workLogs.workDate })
       .from(workLogs)
       .where(and(eq(workLogs.id, id), eq(workLogs.userId, user.id)))
       .for("update");
     if (!row) return fail(NOT_FOUND);
+    if (!canChange(user, row.workDate)) return fail(READ_ONLY_ENTRIES);
     if (row.content !== next.content || row.durationMinutes !== next.durationMinutes) {
       return fail("The entry has changed since, so this can't be undone. Edit it instead.");
     }
@@ -167,16 +177,18 @@ export async function updateWorkLog(
   const parsed = entryInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const data = parsed.data;
+  if (!canChange(user, data.workDate)) return outsideWindow();
   if (!(await ownsProject(user.id, data.projectId))) return fail(UNAVAILABLE_PROJECT);
 
   try {
     const result = await db.transaction(async (tx) => {
       const [current] = await tx
-        .select({ id: workLogs.id })
+        .select({ workDate: workLogs.workDate })
         .from(workLogs)
         .where(and(eq(workLogs.id, id), eq(workLogs.userId, user.id)))
         .for("update");
       if (!current) return fail(NOT_FOUND);
+      if (!canChange(user, current.workDate)) return fail(READ_ONLY_ENTRIES);
 
       const [occupant] = await tx
         .select({ id: workLogs.id, content: workLogs.content, durationMinutes: workLogs.durationMinutes })
@@ -213,11 +225,17 @@ export async function deleteWorkLog(id: string): Promise<ActionResult> {
   const user = await requireUser();
   if (!idSchema.safeParse(id).success) return fail(NOT_FOUND);
 
-  const deleted = await db
-    .delete(workLogs)
-    .where(and(eq(workLogs.id, id), eq(workLogs.userId, user.id)))
-    .returning({ id: workLogs.id });
-  if (deleted.length === 0) return fail(NOT_FOUND);
-  refresh();
-  return ok();
+  const result = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ workDate: workLogs.workDate })
+      .from(workLogs)
+      .where(and(eq(workLogs.id, id), eq(workLogs.userId, user.id)))
+      .for("update");
+    if (!row) return fail(NOT_FOUND);
+    if (!canChange(user, row.workDate)) return fail(READ_ONLY_ENTRIES);
+    await tx.delete(workLogs).where(eq(workLogs.id, id));
+    return ok();
+  });
+  if (result.ok) refresh();
+  return result;
 }

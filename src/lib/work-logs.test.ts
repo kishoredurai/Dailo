@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ENTRY_CONTENT_MAX } from "@/lib/entry-content";
-import { type DayLog, entryAdditionSchema, entryInputSchema, sortDayLogs, summarizeLogs } from "@/lib/work-logs";
+import {
+  type DayLog,
+  editWindow,
+  entryAdditionSchema,
+  entryInputSchema,
+  firstEditableDay,
+  isEditableDate,
+  sortDayLogs,
+  summarizeLogs,
+} from "@/lib/work-logs";
 
 const portal = { id: "p1", name: "Client Portal", colorHex: "#8b5cf6" };
 const tools = { id: "p2", name: "internal tools", colorHex: "#10b981" };
@@ -71,5 +80,23 @@ describe("entry schemas", () => {
     expect(entryInputSchema.safeParse({ ...valid, durationMinutes: 1.5 }).success).toBe(false);
     expect(entryInputSchema.safeParse({ ...valid, durationMinutes: 1441 }).success).toBe(false);
     expect(entryInputSchema.safeParse({ ...valid, projectId: "not-a-uuid" }).success).toBe(false);
+  });
+});
+
+describe("edit window", () => {
+  const today = "2026-12-14";
+
+  it("covers 14 days either side of today", () => {
+    expect(editWindow(today)).toEqual({ first: "2026-11-30", last: "2026-12-28" });
+    expect(["2026-11-30", today, "2026-12-28"].map((day) => isEditableDate(day, today))).toEqual([true, true, true]);
+    expect(["2026-11-29", "2026-12-29", "2026-11-20"].map((day) => isEditableDate(day, today))).toEqual([false, false, false]);
+  });
+
+  it("finds the first changeable day of a week or month", () => {
+    expect(firstEditableDay("2026-12-21", "2026-12-27", today)).toBe("2026-12-21");
+    expect(firstEditableDay("2026-11-01", "2026-11-30", today)).toBe("2026-11-30");
+    expect(firstEditableDay("2026-11-23", "2026-11-29", today)).toBeNull();
+    expect(firstEditableDay("2026-12-28", "2027-01-03", today)).toBe("2026-12-28");
+    expect(firstEditableDay("2026-12-29", "2027-01-04", today)).toBeNull();
   });
 });

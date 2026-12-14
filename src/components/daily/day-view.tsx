@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, PlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, LockIcon, PlusIcon } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +20,14 @@ import { isPlainClick } from "@/lib/events";
 import type { DayTotal } from "@/lib/queries/work-logs";
 import { dayHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { type DayLog, type DaySummary, sortDayLogs, summarizeLogs } from "@/lib/work-logs";
+import {
+  type DayLog,
+  type DaySummary,
+  isEditableDate,
+  READ_ONLY_ENTRIES,
+  sortDayLogs,
+  summarizeLogs,
+} from "@/lib/work-logs";
 
 /** Applies changes to the day's list; an entry saved to another day leaves it. */
 function applyChanges(logs: ViewLog[], { date, changes }: { date: string; changes: EntryChange[] }): ViewLog[] {
@@ -95,6 +102,7 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
   const loggedByDay = new Map(weekTotals.map((total) => [total.workDate, total.loggedMinutes]));
   loggedByDay.set(date, summary.loggedMinutes);
   const dayName = date === today ? "today" : relativeDayLabel(date, today);
+  const editable = isEditableDate(date, today);
 
   return (
     <div className="flex flex-col gap-5">
@@ -157,19 +165,27 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
                   {date === today ? "Nothing logged yet today" : `Nothing logged for ${formatDateKey(date, { weekday: "long" })}`}
                 </EmptyTitle>
                 <EmptyDescription>
-                  Write what you worked on as lines, bullets or numbered points. Tag it with{" "}
-                  <code className="font-mono text-foreground">@project</code> and{" "}
-                  <code className="font-mono text-foreground">#1h</code>, and mark lines with{" "}
-                  <code className="font-mono text-foreground">#blocker</code> or{" "}
-                  <code className="font-mono text-foreground">#note</code>.
+                  {editable ? (
+                    <>
+                      Write what you worked on as lines, bullets or numbered points. Tag it with{" "}
+                      <code className="font-mono text-foreground">@project</code> and the hours, like{" "}
+                      <code className="font-mono text-foreground">#1.5</code>, and mark lines with{" "}
+                      <code className="font-mono text-foreground">#blocker</code> or{" "}
+                      <code className="font-mono text-foreground">#note</code>.
+                    </>
+                  ) : (
+                    READ_ONLY_ENTRIES
+                  )}
                 </EmptyDescription>
               </EmptyHeader>
-              <EmptyContent>
-                <Button onClick={() => openQuickEntry({ date })}>
-                  <PlusIcon />
-                  Log work
-                </Button>
-              </EmptyContent>
+              {editable && (
+                <EmptyContent>
+                  <Button onClick={() => openQuickEntry({ date })}>
+                    <PlusIcon />
+                    Log work
+                  </Button>
+                </EmptyContent>
+              )}
             </Empty>
           ) : (
             <>
@@ -183,6 +199,7 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
                         key={entry.id}
                         entry={entry}
                         swipeEnabled={swipeEnabled}
+                        readOnly={!editable}
                         onEdit={() => openEntryEditor(entry)}
                         onAddMore={() => openQuickEntry({ date, projectId: entry.project?.id ?? null })}
                         onDelete={() => deleteEntry(entry, apply)}
@@ -192,19 +209,26 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
                 </ul>
               </LayoutGroup>
 
-              <motion.div layout="position" className="flex flex-col items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => openQuickEntry({ date })}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
-                >
-                  <PlusIcon className="size-4" />
-                  Add to {dayName}
-                </button>
-                {swipeEnabled && (
-                  <p className="text-xs text-muted-foreground">Swipe an entry left to delete it.</p>
-                )}
-              </motion.div>
+              {editable ? (
+                <motion.div layout="position" className="flex flex-col items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openQuickEntry({ date })}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                  >
+                    <PlusIcon className="size-4" />
+                    Add to {dayName}
+                  </button>
+                  {swipeEnabled && (
+                    <p className="text-xs text-muted-foreground">Swipe an entry left to delete it.</p>
+                  )}
+                </motion.div>
+              ) : (
+                <p className="flex items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-3 text-center text-sm text-muted-foreground">
+                  <LockIcon className="size-3.5 shrink-0" aria-hidden />
+                  {READ_ONLY_ENTRIES}
+                </p>
+              )}
             </>
           )}
         </motion.div>

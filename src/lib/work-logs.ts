@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isDateKey } from "@/lib/dates";
+import { addDays, isDateKey } from "@/lib/dates";
 import { MAX_DURATION_MINUTES } from "@/lib/duration";
 import { countTags, ENTRY_CONTENT_MAX, normalizeContent } from "@/lib/entry-content";
 
@@ -27,6 +27,28 @@ export const entryAdditionSchema = z.object({ content, ...entryFields });
 
 export type EntryInput = z.input<typeof entryInputSchema>;
 export type EntryAddition = z.input<typeof entryAdditionSchema>;
+
+/** Entries can be added, changed or deleted this many days either side of today. */
+export const EDIT_WINDOW_DAYS = 14;
+export const OUTSIDE_EDIT_WINDOW = `Pick a day no more than ${EDIT_WINDOW_DAYS} days before or after today.`;
+export const READ_ONLY_ENTRIES = `Entries more than ${EDIT_WINDOW_DAYS} days before or after today are read-only.`;
+
+/** The first and last day whose entries can still be added to, changed or deleted. */
+export function editWindow(today: string): { first: string; last: string } {
+  return { first: addDays(today, -EDIT_WINDOW_DAYS), last: addDays(today, EDIT_WINDOW_DAYS) };
+}
+
+export function isEditableDate(workDate: string, today: string): boolean {
+  const { first, last } = editWindow(today);
+  return workDate >= first && workDate <= last;
+}
+
+/** The earliest day from `from` to `to` whose entries can still be changed, if there is one. */
+export function firstEditableDay(from: string, to: string, today: string): string | null {
+  const { first, last } = editWindow(today);
+  const day = from < first ? first : from;
+  return day <= to && day <= last ? day : null;
+}
 
 export type DayLogProject = { id: string; name: string; colorHex: string; isArchived?: boolean };
 
