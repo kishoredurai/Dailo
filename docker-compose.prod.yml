@@ -23,7 +23,8 @@ services:
   migrate:
     build:
       context: .
-      target: migrate
+      target: runner
+    command: ["node", "scripts/migrate.mjs"]
     env_file: .env
     environment:
       DATABASE_URL: *database-url

@@ -204,6 +204,32 @@ make prod-up   # build, start Postgres, apply migrations, start the app on port 
 
 Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik. Push notifications, the service worker and installing the app all require HTTPS. Set `APP_URL` to the public address, which sign-in checks requests against. The proxy must also pass the original `Host` header (or `X-Forwarded-Host`), because Next.js rejects form submissions whose origin doesn't match it.
 
+### Kubernetes
+
+The production image (`docker build --target runner .`) runs anywhere Kubernetes does, including GKE and clusters on Compute Engine VMs. It holds no configuration, so one image serves every environment. What a deployment needs:
+
+- **Configuration**: the variables from [Configuration](#configuration) as environment variables, with the secrets in a Secret. `DATABASE_URL` points at your Postgres, such as Cloud SQL. Leave `HOSTNAME` unset: the image already listens on `0.0.0.0:3000`.
+- **Migrations**: run `node scripts/migrate.mjs` from the same image, with the same variables, before each release starts. A Job or an init container both work. Runs that overlap wait for each other, and a run with nothing to apply exits right away.
+- **Probes**: liveness `GET /api/health` and readiness `GET /api/health/ready`, both on port 3000. Readiness returns 503 while the database can't be reached; it waits up to 3 seconds for it, so give the probe a `timeoutSeconds` of 5. Liveness doesn't check the database, so an outage there doesn't restart pods.
+- **Cron**: two CronJobs that call the Service, so each run happens once however many replicas there are. Use `concurrencyPolicy: Forbid` and any image with curl:
+
+  | Schedule (UTC) | Command |
+  | --- | --- |
+  | `*/15 * * * *` | `curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://dailo:3000/api/cron/reminders` |
+  | `0 2 * * *` | `curl -fsS --max-time 900 -H "Authorization: Bearer $CRON_SECRET" http://dailo:3000/api/cron/backup` |
+
+- **HTTPS**: an Ingress or Gateway with TLS for `APP_URL`, which must pass the original `Host` header. GKE Ingress, ingress-nginx and Gateway API controllers do.
+- **Security context**: the image runs as user 1000 and works with `runAsNonRoot: true`, `allowPrivilegeEscalation: false` and all capabilities dropped. With `readOnlyRootFilesystem: true`, mount `emptyDir` volumes at `/app/.next/cache` and `/tmp`.
+- **Rolling updates**: on SIGTERM the server finishes the requests it has and exits. A `preStop` sleep of about 5 seconds lets the Service stop routing to the pod first. Sessions, avatars and settings live in Postgres, so any number of replicas can run. Build with `--build-arg NEXT_DEPLOYMENT_ID=<commit SHA>`: during a rollout, browsers that loaded the previous release then reload instead of mixing old and new code.
+- **Backups to your bucket**: set `BACKUP_GCS_BUCKET` (see [This server's bucket](#this-servers-bucket)) and give the pods' identity `roles/storage.objectUser` on it. With Workload Identity on GKE, grant it to the Kubernetes service account directly:
+
+  ```bash
+  gcloud storage buckets add-iam-policy-binding gs://acme-dailo-backups --role=roles/storage.objectUser \
+    --member="principal://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/PROJECT_ID.svc.id.goog/subject/ns/NAMESPACE/sa/KSA_NAME"
+  ```
+
+  Without Workload Identity, pods use the service account of the node or VM, through its metadata server. Grant that account the role instead. Its access scopes must include Storage read/write (`storage-rw` or `cloud-platform`), which the default scopes don't, and no NetworkPolicy may block `169.254.169.254`.
+
 ### Vercel
 
 1. Create a Postgres database (Neon, Supabase, …) and apply the migrations from your machine:
@@ -220,7 +246,7 @@ src/
 ├── app/
 │   ├── (auth)/              sign-in page
 │   ├── (dashboard)/         Today, Reports (weekly, calendar), Projects, Settings, Profile, Users
-│   └── api/                 auth, avatars, backup (trigger, export), cron (reminders, backup), reports (export)
+│   └── api/                 auth, avatars, backup (trigger, export), cron (reminders, backup), health probes, reports (export)
 ├── components/              UI, grouped by page; components/ui holds shadcn/ui
 ├── db/                      Drizzle schema and connection
 ├── instrumentation.ts       sets up the admin from .env when the server starts
@@ -232,5 +258,5 @@ src/
     └── push.ts, alerts.ts   Web Push, Telegram and webhooks
 drizzle/                     SQL migrations
 public/                      manifest.json, sw.js, icons
-scripts/                     cron loop, .env generator, admin password, icon generator
+scripts/                     cron loop, migrations for the production image, .env generator, admin password, icon generator
 ```

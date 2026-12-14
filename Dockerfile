@@ -16,20 +16,19 @@ ENTRYPOINT ["dev-entrypoint"]
 CMD ["npm", "run", "dev"]
 
 # ---------------------------------------------------------------------------
-# Production images, used by docker-compose.prod.yml. No .env is copied in:
-# configuration is read from the environment when the containers start.
+# Production image, used by docker-compose.prod.yml and Kubernetes. No .env is
+# copied in: configuration is read from the environment when it starts.
+#   node server.js              the app (default)
+#   node scripts/migrate.mjs    applies pending migrations and exits
 # ---------------------------------------------------------------------------
 FROM base AS deps
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
-# One-shot job that applies pending migrations and exits.
-FROM deps AS migrate
-COPY drizzle.config.ts ./
-COPY drizzle ./drizzle
-CMD ["npm", "run", "db:migrate"]
-
 FROM deps AS build
+# Same value for every replica of a release, e.g. the commit SHA. During a rolling update,
+# browsers that loaded the previous release reload instead of mixing old and new code.
+ARG NEXT_DEPLOYMENT_ID
 COPY . .
 RUN npm run build
 
@@ -38,6 +37,12 @@ ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-USER node
+# The server's traced dependencies don't include the migrator.
+COPY --from=deps --chown=node:node /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
+COPY --from=deps --chown=node:node /app/node_modules/postgres ./node_modules/postgres
+COPY --chown=node:node drizzle ./drizzle
+COPY --chown=node:node scripts/migrate.mjs ./scripts/
+# The node user, by number so Kubernetes can check runAsNonRoot.
+USER 1000:1000
 EXPOSE 3000
 CMD ["node", "server.js"]
