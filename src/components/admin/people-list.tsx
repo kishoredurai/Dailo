@@ -43,15 +43,24 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { UserAvatar } from "@/components/user-avatar";
-import type { ActionResult } from "@/lib/action-result";
-import { deleteAccount, resetAccountPassword, setAccountDisabled, setAccountRole, signOutAccount } from "@/lib/actions/admin";
+import type { ActionResult, FieldErrors } from "@/lib/action-result";
+import {
+  deleteAccount,
+  resetAccountPassword,
+  setAccountDisabled,
+  setAccountRole,
+  signOutAccount,
+  updateAccountDetails,
+} from "@/lib/actions/admin";
 import { SOCIAL_PROVIDER_LABELS } from "@/lib/auth-providers";
 import { addDays, formatDateKey, todayKey } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/passwords";
+import { MAX_NAME_LENGTH } from "@/lib/profile";
 import type { SignInMethods } from "@/lib/queries/account";
 import type { ManagedAccount } from "@/lib/queries/admin";
 import { cn } from "@/lib/utils";
@@ -103,6 +112,8 @@ type PeopleListProps = {
 export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleListProps) {
   const [optimisticAccounts, applyOptimistic] = useOptimistic(accounts, applyChange);
   const [, startTransition] = useTransition();
+  const [editTarget, setEditTarget] = useState<ManagedAccount | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<ManagedAccount | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ManagedAccount | null>(null);
@@ -166,6 +177,10 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
               isYou={account.id === currentUserId}
               today={today}
               timezone={timezone}
+              onEdit={() => {
+                setEditTarget(account);
+                setEditOpen(true);
+              }}
               onResetPassword={() => {
                 setResetTarget(account);
                 setResetOpen(true);
@@ -187,6 +202,7 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
         </p>
       )}
 
+      <EditDetailsDialog open={editOpen} onOpenChange={setEditOpen} account={editTarget} />
       <ResetPasswordDialog open={resetOpen} onOpenChange={setResetOpen} account={resetTarget} />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
@@ -208,6 +224,7 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
 }
 
 type AccountActions = {
+  onEdit: () => void;
   onResetPassword: () => void;
   onSetAdmin: (isAdmin: boolean) => void;
   onSetDisabled: (disabled: boolean) => void;
@@ -283,6 +300,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function AccountMenu({
   account,
+  onEdit,
   onResetPassword,
   onSetAdmin,
   onSetDisabled,
@@ -297,6 +315,10 @@ function AccountMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onSelect={onEdit}>
+          <UserRoundPenIcon />
+          Edit name and email…
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onResetPassword}>
           <KeyRoundIcon />
           {account.signIn.hasPassword ? "Reset password…" : "Set a password…"}
@@ -325,13 +347,117 @@ function AccountMenu({
   );
 }
 
-type ResetPasswordDialogProps = {
+type AccountDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   account: ManagedAccount | null;
 };
 
-function ResetPasswordDialog({ open, onOpenChange, account }: ResetPasswordDialogProps) {
+function EditDetailsDialog({ open, onOpenChange, account }: AccountDialogProps) {
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Edit name and email"
+      description={account && `Let ${account.name} know if you change their email.`}
+    >
+      {account && <EditDetailsForm key={account.id} account={account} onDone={() => onOpenChange(false)} />}
+    </ResponsiveDialog>
+  );
+}
+
+function EditDetailsForm({ account, onDone }: { account: ManagedAccount; onDone: () => void }) {
+  const id = useId();
+  const [name, setName] = useState(account.name);
+  const [email, setEmail] = useState(account.email);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [pending, startTransition] = useTransition();
+
+  const newName = name.trim();
+  const newEmail = email.trim().toLowerCase();
+  const changed = newName !== account.name || newEmail !== account.email;
+  const clear = (field: string) => setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  const error = (field: string) => errors[field]?.[0];
+
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    startTransition(async () => {
+      const result = await updateAccountDetails(account.id, { name, email }).catch(() => null);
+      if (!result?.ok) {
+        if (result?.fieldErrors) setErrors(result.fieldErrors);
+        else toast.error(result?.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+      toast.success(`Saved ${newName}'s details`, {
+        description: newEmail !== account.email ? `Their email is now ${newEmail}.` : undefined,
+      });
+      onDone();
+    });
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <ResponsiveDialogBody>
+        <FieldGroup>
+          <Field data-invalid={error("name") ? true : undefined}>
+            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
+            <Input
+              id={`${id}-name`}
+              name="name"
+              value={name}
+              autoComplete="off"
+              maxLength={MAX_NAME_LENGTH}
+              required
+              autoFocus
+              aria-invalid={error("name") ? true : undefined}
+              onChange={(event) => {
+                setName(event.target.value);
+                clear("name");
+              }}
+            />
+            {error("name") && <FieldError>{error("name")}</FieldError>}
+          </Field>
+          <Field data-invalid={error("email") ? true : undefined}>
+            <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
+            <Input
+              id={`${id}-email`}
+              name="email"
+              type="email"
+              value={email}
+              autoComplete="off"
+              required
+              aria-invalid={error("email") ? true : undefined}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                clear("email");
+              }}
+            />
+            {error("email") ? (
+              <FieldError>{error("email")}</FieldError>
+            ) : (
+              <FieldDescription>
+                They stay signed in, and their password and any GitHub or Google sign-in keep working.
+              </FieldDescription>
+            )}
+          </Field>
+        </FieldGroup>
+      </ResponsiveDialogBody>
+      <ResponsiveDialogFooter>
+        <ResponsiveDialogClose asChild>
+          <Button type="button" variant="outline">
+            Cancel
+          </Button>
+        </ResponsiveDialogClose>
+        <Button type="submit" disabled={pending || !changed}>
+          {pending && <Spinner />}
+          Save
+        </Button>
+      </ResponsiveDialogFooter>
+    </form>
+  );
+}
+
+function ResetPasswordDialog({ open, onOpenChange, account }: AccountDialogProps) {
   const hasPassword = account?.signIn.hasPassword ?? true;
 
   return (

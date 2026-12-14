@@ -10,6 +10,7 @@ import {
   setAccountRole,
   setSignupsOpen,
   signOutAccount,
+  updateAccountDetails,
 } from "@/lib/actions/admin";
 import { getAuth } from "@/lib/auth";
 import { getSignInMethods } from "@/lib/queries/account";
@@ -20,6 +21,7 @@ import * as factories from "@/test/factories";
 const NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
 const YOURSELF = { ok: false, error: "Change your own account on your Profile page." };
 const DONE = { ok: true, data: null };
+const EMAIL_TAKEN = "Someone already signs in with this email.";
 
 async function signInAsAdmin() {
   const admin = await factories.createUser({ role: "admin", timezone: "Europe/Berlin" });
@@ -58,6 +60,7 @@ describe("admin actions", () => {
       () => resetAccountPassword(other.id, "a long enough password", true),
       () => signOutAccount(other.id),
       () => deleteAccount(other.id),
+      () => updateAccountDetails(other.id, { name: "Mallory", email: "mallory@example.test" }),
       () => setSignupsOpen(false),
     ];
     for (const attempt of attempts) await expect(attempt()).rejects.toMatchObject(NOT_FOUND);
@@ -66,6 +69,7 @@ describe("admin actions", () => {
       { role: "user", banned: false },
       { role: "user", banned: false },
     ]);
+    expect(await userRow(other.id)).toMatchObject({ name: other.name, email: other.email });
     expect(await signupsOpen()).toBe(true);
   });
 
@@ -76,7 +80,8 @@ describe("admin actions", () => {
 
     expect(await setAccountRole(other.id, "admin")).toMatchObject({ ok: false });
     expect(await setAccountDisabled(other.id, true)).toMatchObject({ ok: false });
-    expect(await userRow(other.id)).toMatchObject({ role: "user", banned: false });
+    expect(await updateAccountDetails(other.id, { name: "Mallory", email: "mallory@example.test" })).toMatchObject({ ok: false });
+    expect(await userRow(other.id)).toMatchObject({ role: "user", banned: false, name: other.name, email: other.email });
   });
 
   it("add people who can sign in right away, even while sign-ups are closed", async () => {
@@ -102,14 +107,57 @@ describe("admin actions", () => {
 
     expect(await addAccount({ name: "Someone", email: "TAKEN@example.test", password: "a long enough password", admin: false })).toEqual({
       ok: false,
-      error: "Someone already signs in with this email.",
-      fieldErrors: { email: ["Someone already signs in with this email."] },
+      error: EMAIL_TAKEN,
+      fieldErrors: { email: [EMAIL_TAKEN] },
     });
     expect(await addAccount({ name: " ", email: "not-an-email", password: "short", admin: false })).toMatchObject({
       ok: false,
       fieldErrors: { name: ["Enter their name."], email: ["Enter a valid email address."], password: ["Use at least 8 characters."] },
     });
     expect(await db.select({ id: users.id }).from(users)).toHaveLength(2);
+  });
+
+  it("change someone's name and the email they sign in with, keeping their password and devices", async () => {
+    await signInAsAdmin();
+    const member = await factories.createUser({ name: "Ada", email: "ada@example.test" });
+    await addPasswordLogin(member.id, "member password");
+    await startSession(member.id);
+
+    expect(await updateAccountDetails(member.id, { name: "  Ada Lovelace ", email: " Ada.Lovelace@Example.test " })).toEqual(DONE);
+    expect(await userRow(member.id)).toMatchObject({ name: "Ada Lovelace", email: "ada.lovelace@example.test" });
+    expect(await sessionCount(member.id)).toBe(1);
+    await expect(signInWithPassword("ada.lovelace@example.test", "member password")).resolves.toMatchObject({ user: { id: member.id } });
+    await expect(signInWithPassword("ada@example.test", "member password")).rejects.toMatchObject({
+      body: { code: "INVALID_EMAIL_OR_PASSWORD" },
+    });
+
+    expect(await updateAccountDetails(member.id, { name: "Countess of Lovelace", email: "ada.lovelace@example.test" })).toEqual(DONE);
+    expect(await userRow(member.id)).toMatchObject({ name: "Countess of Lovelace", email: "ada.lovelace@example.test" });
+  });
+
+  it("explain what's wrong with new details before changing anything", async () => {
+    await signInAsAdmin();
+    const member = await factories.createUser({ name: "Ada", email: "ada@example.test" });
+    await factories.createUser({ email: "taken@example.test" });
+
+    expect(await updateAccountDetails(member.id, { name: "Ada", email: "TAKEN@example.test" })).toEqual({
+      ok: false,
+      error: EMAIL_TAKEN,
+      fieldErrors: { email: [EMAIL_TAKEN] },
+    });
+    expect(await updateAccountDetails(member.id, { name: " ", email: "not-an-email" })).toMatchObject({
+      ok: false,
+      fieldErrors: { name: ["Enter their name."], email: ["Enter a valid email address."] },
+    });
+    expect(await updateAccountDetails(member.id, { name: "A".repeat(101), email: "ada@example.test" })).toMatchObject({
+      ok: false,
+      fieldErrors: { name: ["Use at most 100 characters."] },
+    });
+    expect(await updateAccountDetails("not-an-id", { name: "Ada", email: "ada@example.test" })).toEqual({
+      ok: false,
+      error: "That account doesn't exist.",
+    });
+    expect(await userRow(member.id)).toMatchObject({ name: "Ada", email: "ada@example.test" });
   });
 
   it("make and remove admins", async () => {
@@ -133,7 +181,8 @@ describe("admin actions", () => {
     expect(await resetAccountPassword(admin.id, "a long enough password", true)).toEqual(YOURSELF);
     expect(await signOutAccount(admin.id)).toEqual(YOURSELF);
     expect(await deleteAccount(admin.id)).toEqual(YOURSELF);
-    expect(await userRow(admin.id)).toMatchObject({ role: "admin", banned: false });
+    expect(await updateAccountDetails(admin.id, { name: "Someone else", email: "else@example.test" })).toEqual(YOURSELF);
+    expect(await userRow(admin.id)).toMatchObject({ role: "admin", banned: false, name: admin.name, email: admin.email });
     expect(await sessionCount(admin.id)).toBe(1);
   });
 

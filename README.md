@@ -22,7 +22,7 @@ A daily work log for people who juggle several projects. Type what you did, see 
   - Change your password, optionally signing out your other devices, or add one to an account that started with GitHub or Google.
   - Connect GitHub or Google whatever email they use, and disconnect them as long as another way to sign in is left. Disconnecting needs a sign-in from the last 24 hours.
   - Your email is how you sign in, so only an admin can change it.
-- **Users**: admins add people, reset passwords, disable or delete accounts and can close sign-ups. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
+- **Users**: admins add people, change their name or email, reset passwords, disable or delete accounts and can close sign-ups. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
 - **Installable** as an app on phones and desktops (PWA).
 
 Built with Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, Motion, Drizzle ORM on PostgreSQL 17 and Better Auth.
@@ -157,6 +157,7 @@ Credentials are encrypted with `ENCRYPTION_SECRET` (AES-256-GCM) and never sent 
 The first account on a new instance is its admin. On an existing instance, the migration that added roles made the oldest account the admin. Admins open **Users** from the account menu, where they can:
 
 - add people with a password to share with them, as regular users or admins;
+- change someone's name or email. They stay signed in, and their password and GitHub or Google sign-ins keep working, but they type the new email from then on;
 - reset someone's password, or give one to an account that only uses GitHub or Google;
 - make or remove admins, and sign someone out everywhere;
 - disable an account, which signs it out and blocks every way of signing in until it's enabled again, or delete it with all its projects and entries;

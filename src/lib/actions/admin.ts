@@ -10,23 +10,33 @@ import { type ActionResult, fail, ok } from "@/lib/action-result";
 import { requireAdmin } from "@/lib/admin";
 import { getAuth } from "@/lib/auth";
 import { newPasswordSchema } from "@/lib/passwords";
+import { MAX_NAME_LENGTH } from "@/lib/profile";
 import { ROLES, type Role } from "@/lib/roles";
 
 const YOURSELF = "Change your own account on your Profile page.";
 const EMAIL_TAKEN = "Someone already signs in with this email.";
 
 export type NewAccountInput = { name: string; email: string; password: string; admin: boolean };
+export type AccountDetailsInput = { name: string; email: string };
 
-const newAccountSchema = z.object({
-  name: z.string().trim().min(1, "Enter their name.").max(100, "Use at most 100 characters."),
+const accountDetailsSchema = z.object({
+  name: z.string().trim().min(1, "Enter their name.").max(MAX_NAME_LENGTH, `Use at most ${MAX_NAME_LENGTH} characters.`),
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
+});
+
+const newAccountSchema = accountDetailsSchema.extend({
   password: newPasswordSchema,
   admin: z.boolean(),
 });
 
+function invalidForm(error: z.ZodError) {
+  return fail(error.issues[0]?.message ?? "Please check the form.", z.flattenError(error).fieldErrors);
+}
+
 /** Better Auth explains the rare failures the forms can't catch, such as an account deleted meanwhile. */
 function authFailure(error: unknown) {
   if (!isAPIError(error)) throw error;
+  if (error.body?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") return fail(EMAIL_TAKEN, { email: [EMAIL_TAKEN] });
   return fail(error.body?.message ?? "That didn't work. Please try again.");
 }
 
@@ -42,9 +52,7 @@ async function otherAccount(userId: string): Promise<{ userId: string } | { refu
 export async function addAccount(input: NewAccountInput): Promise<ActionResult> {
   const admin = await requireAdmin();
   const parsed = newAccountSchema.safeParse(input);
-  if (!parsed.success) {
-    return fail(parsed.error.issues[0]?.message ?? "Please check the form.", z.flattenError(parsed.error).fieldErrors);
-  }
+  if (!parsed.success) return invalidForm(parsed.error);
 
   const { name, email, password } = parsed.data;
   try {
@@ -53,9 +61,22 @@ export async function addAccount(input: NewAccountInput): Promise<ActionResult> 
       headers: await headers(),
     });
   } catch (error) {
-    if (isAPIError(error) && error.body?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
-      return fail(EMAIL_TAKEN, { email: [EMAIL_TAKEN] });
-    }
+    return authFailure(error);
+  }
+  refresh();
+  return ok();
+}
+
+/** Their password and GitHub or Google sign-ins keep working; only the email they type changes. */
+export async function updateAccountDetails(userId: string, input: AccountDetailsInput): Promise<ActionResult> {
+  const target = await otherAccount(userId);
+  if ("refused" in target) return target.refused;
+  const parsed = accountDetailsSchema.safeParse(input);
+  if (!parsed.success) return invalidForm(parsed.error);
+
+  try {
+    await getAuth().api.adminUpdateUser({ body: { userId: target.userId, data: parsed.data }, headers: await headers() });
+  } catch (error) {
     return authFailure(error);
   }
   refresh();

@@ -20,7 +20,7 @@ const ac = createAccessControl(defaultStatements);
 const roles = {
   user: ac.newRole({ user: [], session: [] }),
   admin: ac.newRole({
-    user: ["create", "list", "get", "set-role", "ban", "delete", "set-password"],
+    user: ["create", "list", "get", "update", "set-email", "set-role", "ban", "delete", "set-password"],
     session: ["list", "revoke"],
   }),
 };
