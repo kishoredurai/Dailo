@@ -54,7 +54,7 @@ jobs:
   image:
     name: Build and push the image
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: k3s-runner
     timeout-minutes: 30
     permissions:
       contents: read
