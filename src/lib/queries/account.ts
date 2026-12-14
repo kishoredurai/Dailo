@@ -1,20 +1,34 @@
 import "server-only";
-import { asc, eq, isNotNull } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts } from "@/db/schema";
 import { isSocialProvider, type SocialProvider } from "@/lib/auth-providers";
 
 export type SignInMethods = { hasPassword: boolean; providers: SocialProvider[] };
 
-export async function getSignInMethods(userId: string): Promise<SignInMethods> {
-  const rows = await db
-    .select({ providerId: accounts.providerId, hasPassword: isNotNull(accounts.password) })
-    .from(accounts)
-    .where(eq(accounts.userId, userId))
-    .orderBy(asc(accounts.createdAt));
+type Login = { providerId: string; hasPassword: boolean };
 
+const loginFields = { providerId: accounts.providerId, hasPassword: sql<boolean>`${accounts.password} is not null` };
+
+function toSignInMethods(logins: Login[]): SignInMethods {
   return {
-    hasPassword: rows.some((row) => row.providerId === "credential" && row.hasPassword),
-    providers: [...new Set(rows.map((row) => row.providerId).filter(isSocialProvider))],
+    hasPassword: logins.some((login) => login.providerId === "credential" && login.hasPassword),
+    providers: [...new Set(logins.map((login) => login.providerId).filter(isSocialProvider))],
   };
+}
+
+export async function getSignInMethods(userId: string): Promise<SignInMethods> {
+  const logins = await db.select(loginFields).from(accounts).where(eq(accounts.userId, userId)).orderBy(asc(accounts.createdAt));
+  return toSignInMethods(logins);
+}
+
+/** Sign-in methods for every account, by user id. Accounts without any are missing. */
+export async function listSignInMethods(): Promise<Map<string, SignInMethods>> {
+  const logins = await db
+    .select({ userId: accounts.userId, ...loginFields })
+    .from(accounts)
+    .orderBy(asc(accounts.createdAt));
+  return new Map(
+    [...Map.groupBy(logins, (login) => login.userId)].map(([userId, rows]) => [userId, toSignInMethods(rows)]),
+  );
 }

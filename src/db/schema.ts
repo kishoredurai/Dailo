@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -23,6 +24,12 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
   timezone: text("timezone").default("Asia/Kolkata").notNull(),
+
+  // Better Auth admin plugin. The first account is an admin; a banned account is disabled.
+  role: text("role").default("user").notNull(),
+  banned: boolean("banned").default(false).notNull(),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires"),
 
   // Reminder Settings
   reminderEnabled: boolean("reminder_enabled").default(true).notNull(),
@@ -58,6 +65,8 @@ export const sessions = pgTable(
     expiresAt: timestamp("expires_at").notNull(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    // Required by the admin plugin's schema; impersonation itself is turned off.
+    impersonatedBy: text("impersonated_by"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -106,6 +115,20 @@ export const verifications = pgTable(
       .notNull(),
   },
   (table) => [index("verifications_identifier_idx").on(table.identifier)],
+);
+
+// Instance-wide settings that admins change on /admin. Always a single row.
+export const appSettings = pgTable(
+  "app_settings",
+  {
+    id: boolean("id").default(true).primaryKey(),
+    signupEnabled: boolean("signup_enabled").default(true).notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [check("app_settings_single_row", sql`${table.id}`)],
 );
 
 export const projects = pgTable(

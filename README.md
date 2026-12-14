@@ -14,6 +14,7 @@ A daily work log for people who juggle several projects. Type what you did, see 
 - **Reminders**: a daily push notification, Telegram message or Slack/Discord/webhook post, sent only on days you haven't logged anything.
 - **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket or Google Cloud Storage, plus a JSON download and restore.
 - **Accounts**: sign in with email and password, GitHub or Google. Change your password in Settings, optionally signing out your other devices, or add one to an account that started with GitHub or Google.
+- **Users**: admins add people, reset passwords, disable or delete accounts and can close sign-ups. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
 - **Installable** as an app on phones and desktops (PWA).
 
 Built with Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, Motion, Drizzle ORM on PostgreSQL 17 and Better Auth.
@@ -27,7 +28,7 @@ make env   # create .env with freshly generated secrets
 make up    # start Postgres, apply migrations, run the dev server and the cron container
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and create an account. `make help` lists every command.
+Open [http://localhost:3000](http://localhost:3000) and create an account; the first one becomes the admin. `make help` lists every command.
 
 | Command | What it does |
 | --- | --- |
@@ -96,6 +97,18 @@ GitHub only gets a commit when a file actually changed. Settings shows when the 
 
 Credentials are encrypted with `ENCRYPTION_SECRET` (AES-256-GCM) and never sent back to the browser; Settings only shows masked previews. Because the server connects to whatever a user enters, untrusted accounts are restricted by default. Custom S3 endpoints must be public `https` addresses, and Google Cloud needs a pasted key. On a private instance where you trust every account, set `BACKUP_TRUST_USERS=true`. This allows plain `http` or private-network S3 endpoints, such as MinIO on your LAN. It also lets Google Cloud use the server's own credentials when no key is given, for example the service account on Cloud Run.
 
+## Users and admins
+
+The first account on a new instance is its admin. On an existing instance, the migration that added roles made the oldest account the admin. Admins open **Users** from the account menu, where they can:
+
+- add people with a password to share with them, as regular users or admins;
+- reset someone's password, or give one to an account that only uses GitHub or Google;
+- make or remove admins, and sign someone out everywhere;
+- disable an account, which signs it out and blocks every way of signing in until it's enabled again, or delete it with all its projects and entries;
+- turn off **Anyone can create an account**. Then only admins can add people, and a first-time GitHub or Google sign-in is turned away. Existing accounts sign in as usual.
+
+The list shows each person's sign-in methods, when they joined and were last active, and their hours this week and overall. Entries stay private: admins can't open or impersonate other accounts. Admins also can't change their own account there, so nobody can lock themselves out; that's what Settings is for.
+
 ## Deploying
 
 ### Self-hosting with Docker
@@ -124,7 +137,7 @@ Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik. Push 
 src/
 ├── app/
 │   ├── (auth)/              login and register
-│   ├── (dashboard)/         Today, Weekly, Projects, Settings
+│   ├── (dashboard)/         Today, Weekly, Calendar, Projects, Settings, Users
 │   └── api/                 auth, backup (trigger, export), cron (reminders, backup)
 ├── components/              UI, grouped by page; components/ui holds shadcn/ui
 ├── db/                      Drizzle schema and connection

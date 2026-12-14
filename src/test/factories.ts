@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { projects, pushSubscriptions, users, workLogs, type NewWorkLog } from "@/db/schema";
+import { isAdminRole } from "@/lib/roles";
 import type { CurrentUser } from "@/lib/session";
 
 let sequence = 0;
@@ -10,7 +11,14 @@ export async function createUser(overrides: Partial<typeof users.$inferInsert> =
     .insert(users)
     .values({ name: `Test User ${sequence}`, email: `user${sequence}@example.test`, ...overrides })
     .returning();
-  return { id: user.id, name: user.name, email: user.email, image: user.image, timezone: user.timezone };
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    image: user.image,
+    timezone: user.timezone,
+    isAdmin: isAdminRole(user.role),
+  };
 }
 
 export async function createProject(userId: string, overrides: Partial<typeof projects.$inferInsert> = {}) {

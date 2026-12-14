@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getAuth } from "@/lib/auth";
 import { DEFAULT_TIMEZONE } from "@/lib/dates";
+import { isAdminRole } from "@/lib/roles";
 
 export type CurrentUser = {
   id: string;
@@ -11,6 +12,7 @@ export type CurrentUser = {
   email: string;
   image: string | null;
   timezone: string;
+  isAdmin: boolean;
 };
 
 /** The validated session for this request, or null. Deduplicated per request. */
@@ -27,6 +29,13 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const { id, name, email, image, timezone } = session.user;
-  return { id, name, email, image: image ?? null, timezone: timezone ?? DEFAULT_TIMEZONE };
+  const { id, name, email, image, timezone, role } = session.user;
+  return {
+    id,
+    name,
+    email,
+    image: image ?? null,
+    timezone: timezone ?? DEFAULT_TIMEZONE,
+    isAdmin: isAdminRole(role),
+  };
 });

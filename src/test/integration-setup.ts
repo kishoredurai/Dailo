@@ -46,7 +46,7 @@ beforeEach(async () => {
   signInAs(null);
   vi.clearAllMocks();
   await db.execute(
-    sql`truncate table users, sessions, accounts, verifications, projects, work_logs, push_subscriptions cascade`,
+    sql`truncate table users, sessions, accounts, verifications, projects, work_logs, push_subscriptions, app_settings cascade`,
   );
 });
 

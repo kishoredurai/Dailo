@@ -43,6 +43,13 @@
       "when": 1797191580255,
       "tag": "0005_one_entry_per_project_day",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797218414415,
+      "tag": "0006_admin_roles_and_signups",
+      "breakpoints": true
     }
   ]
 }
