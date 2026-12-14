@@ -17,7 +17,7 @@ permissions:
 jobs:
   test:
     name: Lint and test
-    runs-on: ubuntu-latest
+    runs-on: k3s-runner
     timeout-minutes: 20
     services:
       postgres:
