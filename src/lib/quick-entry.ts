@@ -2,8 +2,8 @@
  * The tokens you can type while writing an entry:
  *
  *   @handle   picks a project (exact handle, or an unambiguous prefix)
- *   #duration adds time: 45m, 1h, 1.5h, 1h30m, 1h30, 1:30 (a unit is required,
- *             so issue references like #123 stay in the text)
+ *   #duration adds time: a number of hours (5, 0.5, 1.5h), or 45m, 1h30m, 1:30.
+ *             Numbers over 24, like issue references (#123), stay in the text
  */
 import { MAX_DURATION_MINUTES } from "@/lib/duration";
 import { projectSlug } from "@/lib/projects";
@@ -13,7 +13,7 @@ export type QuickEntryProject = { id: string; name: string; colorHex: string };
 export const HANDLE_RE = /^[\p{L}\p{M}\p{N}_-]+$/u;
 export const TRAILING_PUNCTUATION_RE = /[.,;:!?)]+$/;
 
-/** Minutes for a duration like "45m", "1.5h", "1h30m", "1h30" or "1:30"; null if invalid. */
+/** Minutes for a number of hours ("5", "0.5", "1.5h") or a duration like "45m", "1h30m" or "1:30"; null if invalid. */
 export function parseDuration(raw: string): number | null {
   const value = raw.trim().toLowerCase().replace(",", ".");
   let minutes: number;
@@ -21,7 +21,7 @@ export function parseDuration(raw: string): number | null {
 
   if ((match = value.match(/^(\d{1,2}):([0-5]\d)$/))) {
     minutes = Number(match[1]) * 60 + Number(match[2]);
-  } else if ((match = value.match(/^(\d+(?:\.\d+)?)(?:h|hr|hrs|hour|hours)$/))) {
+  } else if ((match = value.match(/^(\d+(?:\.\d+)?|\.\d+)(?:h|hr|hrs|hour|hours)?$/))) {
     minutes = Math.round(Number(match[1]) * 60);
   } else if ((match = value.match(/^(\d+)(?:m|min|mins|minute|minutes)$/))) {
     minutes = Number(match[1]);

@@ -122,6 +122,11 @@ describe("findEntryTokens", () => {
     ]);
   });
 
+  it("reads a bare number as hours", () => {
+    expect(findEntryTokens("Reviewed designs #5", projects)).toEqual([{ kind: "duration", start: 17, end: 19, minutes: 300 }]);
+    expect(findEntryTokens("#0.5 standup", projects)).toEqual([{ kind: "duration", start: 0, end: 4, minutes: 30 }]);
+  });
+
   it("leaves issue numbers, tags, unknown handles and emails as text", () => {
     expect(findEntryTokens("PR #123 with @alice #blocker, mail ops@client.com", projects)).toEqual([]);
   });

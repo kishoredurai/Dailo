@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { formatDuration } from "@/lib/duration";
+import { formatDuration, formatHours } from "@/lib/duration";
 import { randomId } from "@/lib/ids";
 import { projectInputSchema, projectSlug } from "@/lib/projects";
 import { postSignInPath, safeRedirectPath, welcomePath } from "@/lib/redirects";
@@ -75,13 +75,21 @@ describe("projectInputSchema", () => {
 
 describe("formatDuration", () => {
   it.each([
-    [0, "0m"],
-    [45, "45m"],
+    [0, "0h"],
+    [15, "0.25h"],
+    [30, "0.5h"],
+    [50, "0.83h"],
     [60, "1h"],
-    [90, "1h 30m"],
+    [330, "5.5h"],
     [1440, "24h"],
   ])("%i → %s", (minutes, text) => {
     expect(formatDuration(minutes)).toBe(text);
+  });
+
+  it("writes the hours alone for inputs", () => {
+    expect(formatHours(480)).toBe("8");
+    expect(formatHours(90)).toBe("1.5");
+    expect(formatHours(0)).toBe("0");
   });
 });
 

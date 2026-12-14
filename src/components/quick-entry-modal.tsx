@@ -1,8 +1,8 @@
 "use client";
 
-import { CheckIcon, ClockIcon, InboxIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, ClockIcon, InboxIcon, MinusIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { lazy, startTransition, Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, startTransition, Suspense, use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/date-picker";
 import { deleteEntry } from "@/components/entries/entry-actions";
@@ -13,14 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { getDayEntries, logWork, undoLogWork, updateWorkLog } from "@/lib/actions/work-logs";
 import { relativeDayLabel, todayKey } from "@/lib/dates";
-import { formatDuration, MAX_DURATION_MINUTES } from "@/lib/duration";
+import { formatDuration, formatHours, MAX_DURATION_MINUTES } from "@/lib/duration";
 import { appendContent, ENTRY_CONTENT_MAX, normalizeContent } from "@/lib/entry-content";
 import { randomId } from "@/lib/ids";
 import { projectSlug } from "@/lib/projects";
@@ -32,10 +31,11 @@ const EntryEditor = lazy(() =>
   import("@/components/entries/entry-editor").then((module) => ({ default: module.EntryEditor })),
 );
 
-const TIME_PRESETS = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h", "4h"];
-const MOBILE_TIMES = ["15m", "30m", "1h", "2h", "4h"];
+const HOUR_PRESETS = [0.5, 1, 2, 4, 8];
+/** A new entry on a project starts as a full working day. */
+const PROJECT_DAY_MINUTES = 8 * 60;
 const DESCRIPTION =
-  "Write what you worked on. Type @ to pick a project, # to add time, and #blocker or #note to highlight a line.";
+  "Write what you worked on. Type @ to pick a project, # and a number of hours to add time, and #blocker or #note to highlight a line.";
 
 type Draft = { content: string; projectId: string | null; minutes: number };
 
@@ -124,6 +124,8 @@ function EntryComposer({
   );
   // When logging, the time this save adds; when editing, the entry's total.
   const [minutes, setMinutes] = useState(target.mode === "edit" ? target.durationMinutes : 0);
+  // Until the hours are set, they follow the suggestion for the chosen project.
+  const [timeSet, setTimeSet] = useState(target.mode === "edit");
   const [error, setError] = useState<string | null>(null);
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DayLog[]>>({});
 
@@ -132,6 +134,19 @@ function EntryComposer({
   const project = projects.find((candidate) => candidate.id === projectId) ?? null;
   const projectName = project?.name ?? "General";
   const dayLabel = relativeDayLabel(date, today);
+  const time = timeSet ? minutes : suggestedMinutes(projectId);
+
+  /** A full day for a new entry on a project; nothing for general work or for adding to an entry. */
+  function suggestedMinutes(forProjectId: string | null) {
+    if (editing || !forProjectId || !dayEntries) return 0;
+    return dayEntries.some((entry) => inSlot(entry, forProjectId)) ? 0 : PROJECT_DAY_MINUTES;
+  }
+
+  function setTime(value: number) {
+    setMinutes(value);
+    setTimeSet(true);
+    setError(null);
+  }
 
   useEffect(() => {
     if (entriesByDate[date]) return;
@@ -155,13 +170,17 @@ function EntryComposer({
   /** The draft as it stands, with any @project and #time still in the text applied. */
   function takeDraft(): Draft {
     const lifted = editorRef.current?.takeTokens() ?? { project: null, minutes: 0 };
+    const draftProjectId = lifted.project ? lifted.project.id : projectId;
+    // Time written in the text replaces the suggested full day rather than adding to it.
+    const base = timeSet ? minutes : lifted.minutes ? 0 : suggestedMinutes(draftProjectId);
     const draft = {
       content: normalizeContent(editorRef.current?.getMarkdown() ?? ""),
-      projectId: lifted.project ? lifted.project.id : projectId,
-      minutes: Math.min(minutes + lifted.minutes, MAX_DURATION_MINUTES),
+      projectId: draftProjectId,
+      minutes: Math.min(base + lifted.minutes, MAX_DURATION_MINUTES),
     };
     setProjectId(draft.projectId);
     setMinutes(draft.minutes);
+    setTimeSet(true);
     return draft;
   }
 
@@ -225,6 +244,7 @@ function EntryComposer({
     editorRef.current?.setContent("");
     setProjectId(null);
     setMinutes(0);
+    setTimeSet(false);
     setError(null);
   }
 
@@ -277,7 +297,7 @@ function EntryComposer({
     const content = normalizeContent(editorRef.current?.getMarkdown() ?? "");
     openEntryEditor(slotEntry, {
       content: appendContent(slotEntry.content, content),
-      durationMinutes: Math.min(slotEntry.durationMinutes + minutes, MAX_DURATION_MINUTES),
+      durationMinutes: Math.min(slotEntry.durationMinutes + time, MAX_DURATION_MINUTES),
     });
   }
 
@@ -331,7 +351,7 @@ function EntryComposer({
         projects={projects}
         label={editing ? "Entry" : "What did you work on?"}
         placeholder={
-          editing ? "What did you work on?" : "What did you work on? Type @ for a project and # for time."
+          editing ? "What did you work on?" : "What did you work on? Type @ for a project and # for hours."
         }
         invalid={Boolean(error)}
         onProject={(picked) => {
@@ -339,8 +359,8 @@ function EntryComposer({
           setError(null);
         }}
         onAddMinutes={(added) => {
-          setMinutes((current) => Math.min(current + added, MAX_DURATION_MINUTES));
-          setError(null);
+          // Time written in the text replaces the suggested full day rather than adding to it.
+          setTime(Math.min((timeSet ? minutes : 0) + added, MAX_DURATION_MINUTES));
         }}
         onSubmit={submit}
         escapeHandlerRef={escapeHandlerRef}
@@ -354,12 +374,7 @@ function EntryComposer({
 
       <div className="flex flex-wrap items-center gap-1.5 border-t px-3 py-2">
         <ProjectPicker projects={projects} value={projectId} onChange={setProjectId} />
-        <TimePicker
-          minutes={minutes}
-          adding={!editing}
-          logged={!editing ? slotEntry?.durationMinutes : undefined}
-          onChange={setMinutes}
-        />
+        <HoursField minutes={time} logged={!editing ? slotEntry?.durationMinutes : undefined} onChange={setTime} />
         <div className="ml-auto">
           <DatePicker value={date} today={today} onChange={setDate} />
         </div>
@@ -388,16 +403,17 @@ function EntryComposer({
             </div>
           )}
           <div className="flex gap-1.5">
-            {MOBILE_TIMES.map((value) => {
-              const preset = parseDuration(value) ?? 0;
+            {HOUR_PRESETS.map((hours) => {
+              const preset = hours * 60;
               return (
                 <Pill
-                  key={value}
-                  active={minutes === preset}
-                  onClick={() => setMinutes(minutes === preset ? 0 : preset)}
+                  key={hours}
+                  active={time === preset}
+                  onClick={() => setTime(time === preset ? 0 : preset)}
                   className="flex-1 justify-center tabular-nums"
                 >
-                  {editing ? value : `+${value}`}
+                  {!editing && slotEntry ? "+" : ""}
+                  {hours}h
                 </Pill>
               );
             })}
@@ -524,102 +540,108 @@ function ProjectPicker({
   );
 }
 
-function TimePicker({
+/** Minutes for what's typed in the hours box: empty or zero is no time, null if it isn't a time. */
+function readHours(text: string): number | null {
+  const value = text.trim();
+  return /^0*(?:[.,]0*)?$/.test(value) ? 0 : parseDuration(value);
+}
+
+/** Hours as a plain number, so 5 is five hours and 0.5 half an hour. */
+function HoursField({
   minutes,
-  adding,
   logged,
   onChange,
 }: {
+  /** The entry's hours, or the hours being added when the day already has this entry. */
   minutes: number;
-  /** Logging adds time to the day's entry; editing sets the entry's total. */
-  adding: boolean;
   logged?: number;
   onChange: (minutes: number) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
+  const id = useId();
+  const [text, setText] = useState(() => (minutes ? formatHours(minutes) : ""));
   const [invalid, setInvalid] = useState(false);
-  const label = minutes ? `${adding ? "+" : ""}${formatDuration(minutes)}` : adding ? "Add time" : "No time";
-
-  function apply(value: number) {
-    onChange(value);
-    setOpen(false);
+  // A change from elsewhere (a preset, #time in the text, the suggested full day) replaces what's typed.
+  const [synced, setSynced] = useState(minutes);
+  if (minutes !== synced) {
+    setSynced(minutes);
+    if (readHours(text) !== minutes) {
+      setText(minutes ? formatHours(minutes) : "");
+      setInvalid(false);
+    }
   }
 
-  function applyTyped() {
-    const value = parseDuration(text.replace(/\s+/g, ""));
-    if (value === null) setInvalid(true);
-    else apply(value);
+  function type(value: string) {
+    setText(value);
+    const parsed = readHours(value);
+    // "5." is on its way to "5.5", so it only counts as wrong once the box is left.
+    setInvalid(parsed === null && !/^\d+[.,]$/.test(value.trim()));
+    if (parsed === null) return;
+    setSynced(parsed);
+    onChange(parsed);
+  }
+
+  function step(delta: number) {
+    onChange(Math.min(Math.max(Math.round((minutes + delta) / 30) * 30, 0), MAX_DURATION_MINUTES));
   }
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) return;
-        setText(minutes ? formatDuration(minutes) : "");
-        setInvalid(false);
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 text-xs tabular-nums", minutes > 0 && "bg-muted")}>
-          <ClockIcon />
-          {label}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-3">
-        <p className="text-xs font-medium">{adding ? "Time to add" : "Time spent"}</p>
-        {logged ? (
-          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-            {formatDuration(logged)} logged so far{minutes ? ` · ${formatDuration(logged + minutes)} after this` : ""}
-          </p>
-        ) : null}
-        <div className="mt-2 grid grid-cols-4 gap-1">
-          {TIME_PRESETS.map((preset) => {
-            const value = parseDuration(preset) ?? 0;
-            return (
-              <Button
-                key={preset}
-                type="button"
-                variant={value === minutes ? "default" : "outline"}
-                size="xs"
-                className="tabular-nums"
-                onClick={() => apply(value)}
-              >
-                {formatDuration(value)}
-              </Button>
-            );
-          })}
-        </div>
-        <div className="mt-2 flex gap-1">
-          <Input
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              setInvalid(false);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              applyTyped();
-            }}
-            placeholder="e.g. 1h 15m"
-            aria-label={adding ? "Time to add" : "Time spent"}
-            aria-invalid={invalid || undefined}
-            className="h-8 text-xs"
-          />
-          <Button type="button" size="sm" variant="secondary" onClick={applyTyped}>
-            Set
-          </Button>
-        </div>
-        {invalid && <p className="mt-1 text-xs text-destructive">Try 45m, 1h, 1.5h or 1h30m.</p>}
-        {minutes > 0 && (
-          <Button type="button" variant="ghost" size="xs" className="mt-1 w-full" onClick={() => apply(0)}>
-            Clear
-          </Button>
+    <div className="flex items-center gap-1.5">
+      <label htmlFor={id} className="flex items-center gap-1.5 pl-2 text-xs font-medium text-muted-foreground">
+        <ClockIcon className="size-3.5" />
+        {logged !== undefined ? "Add hours" : "Hours"}
+      </label>
+      <div
+        className={cn(
+          "flex h-8 items-center rounded-lg border bg-background transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
+          invalid && "border-destructive ring-3 ring-destructive/20",
         )}
-      </PopoverContent>
-    </Popover>
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="ml-0.5 text-muted-foreground"
+          onClick={() => step(-30)}
+          disabled={minutes <= 0}
+          aria-label="Half an hour less"
+        >
+          <MinusIcon />
+        </Button>
+        <input
+          id={id}
+          value={text}
+          onChange={(event) => type(event.target.value)}
+          onBlur={() => {
+            if (readHours(text) !== null) return;
+            setText(minutes ? formatHours(minutes) : "");
+            setInvalid(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && readHours(text) === null) event.preventDefault();
+          }}
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="0"
+          aria-invalid={invalid || undefined}
+          className="w-11 bg-transparent text-center text-base font-medium tabular-nums outline-none placeholder:text-muted-foreground sm:text-sm"
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="mr-0.5 text-muted-foreground"
+          onClick={() => step(30)}
+          disabled={minutes >= MAX_DURATION_MINUTES}
+          aria-label="Half an hour more"
+        >
+          <PlusIcon />
+        </Button>
+      </div>
+      {logged ? (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {formatDuration(logged)} logged{minutes ? ` · ${formatDuration(logged + minutes)} after` : ""}
+        </span>
+      ) : null}
+    </div>
   );
 }

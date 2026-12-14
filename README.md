@@ -3,9 +3,10 @@
 A daily work log for people who juggle several projects. Type what you did, see where the week went, get a nudge when you forget, and keep a copy of everything in storage you own.
 
 - **Today**: one entry per project per day, written like a note in paragraphs or bulleted and numbered lists. Swipe an entry left to delete it on a phone.
-- **Quick entry** (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>, or the + button on phones): `Fix invoice export @client-portal #1h30m`
+- **Quick entry** (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>, or the + button on phones): `Fix invoice export @client-portal #1.5`
+  - Time is in hours: `5` is five hours and `0.5` half an hour, and it's shown that way everywhere (`5.5h`). The Hours box is always visible; a new entry on a project starts at 8 hours, and general work or an addition to an entry starts at 0.
   - `@project` picks a project by name; a unique prefix like `@client` is enough.
-  - `#duration` adds time: `45m`, `1h`, `1.5h`, `1h30m`, `1:30`. A unit is required, so `#123` stays in the text.
+  - `#hours` adds time from the text: `#5`, `#0.5`, `#1.5h`, or `#45m`, `#1h30m`, `#1:30`. Numbers over 24 stay in the text, so `#123` is left alone.
   - `#blocker` or `#note` anywhere in a line highlights that line. The toolbar has buttons for both, plus lists, bold and italic; typing `- ` or `1. ` starts a list.
   - Logging to a project that already has an entry that day adds to that entry.
 - **Reports**, with a Week / Month switch:

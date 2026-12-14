@@ -10,6 +10,11 @@ const projects = [
 
 describe("parseDuration", () => {
   it.each([
+    ["5", 300],
+    ["0.5", 30],
+    [".5", 30],
+    ["1,5", 90],
+    ["24", 1440],
     ["45m", 45],
     ["90min", 90],
     ["1h", 60],
@@ -27,7 +32,7 @@ describe("parseDuration", () => {
     expect(parseDuration(input)).toBe(minutes);
   });
 
-  it.each(["123", "", "h", "1h60m", "25h", "0m", "1:75", "abc", "-1h", "1.5.5h"])("rejects %j", (input) => {
+  it.each(["123", "25", "0", "0.001", "", "h", "1h60m", "25h", "0m", "1:75", "abc", "-1h", "1.5.5h", "5."])("rejects %j", (input) => {
     expect(parseDuration(input)).toBeNull();
   });
 });

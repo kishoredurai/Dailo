@@ -53,7 +53,7 @@ describe("createBackupBundle", () => {
     expect(lastWeek.markdown).not.toContain("Standup");
     expect(thisWeek.weekKey).toBe("2026-W50");
     expect(thisWeek.markdown).toContain("## Client Portal");
-    expect(thisWeek.markdown).toContain("### Tue, Dec 8 · 15m\n\nStandup\n\nDaily sync");
+    expect(thisWeek.markdown).toContain("### Tue, Dec 8 · 0.25h\n\nStandup\n\nDaily sync");
     expect(thisWeek.markdown).toContain("### Fri, Dec 11 · 1h\n\nPlan sprint");
     expect(lastWeek.markdown + thisWeek.markdown).not.toContain("Old work");
   });

@@ -1,11 +1,12 @@
 /** One entry covers a single day, so it can't hold more than 24 hours. */
 export const MAX_DURATION_MINUTES = 24 * 60;
 
-/** Formats minutes as "1h 30m", "45m" or "2h". */
+/** Minutes as a number of hours, to two decimals at most: "8", "5.5", "0.25". */
+export function formatHours(minutes: number): string {
+  return String(minutes > 0 ? Math.round((minutes / 60) * 100) / 100 : 0);
+}
+
+/** Formats minutes as decimal hours: "8h", "5.5h", "0.25h". */
 export function formatDuration(minutes: number): string {
-  if (minutes <= 0) return "0m";
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `${rest}m`;
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+  return `${formatHours(minutes)}h`;
 }

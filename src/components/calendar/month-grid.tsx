@@ -200,7 +200,7 @@ function MobileDay({
       {day.entries.length > 0 && (
         <>
           <span className="mt-auto text-[10px] leading-none font-semibold tabular-nums">
-            {day.minutes ? formatDuration(day.minutes) : "0m"}
+            {formatDuration(day.minutes)}
           </span>
           <DayBar day={day} maxDay={maxDay} className="h-1" />
         </>

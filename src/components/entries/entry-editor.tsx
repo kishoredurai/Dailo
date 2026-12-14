@@ -57,8 +57,8 @@ type EntryEditorProps = {
   escapeHandlerRef?: React.RefObject<() => boolean>;
 };
 
-const DURATION_PRESETS = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h", "4h"];
-const DEFAULT_DURATIONS = ["30m", "1h", "2h"];
+const DURATION_PRESETS = ["0.5", "1", "2", "3", "4", "6", "8"];
+const DEFAULT_DURATIONS = ["1", "4", "8"];
 const TAG_HINTS: Record<EntryTag, string> = { blocker: "Highlight a blocker", note: "Highlight a note" };
 
 type CaretToken = { sigil: "@" | "#"; query: string; from: number; to: number };
@@ -516,7 +516,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       </ToolbarButton>
       <span className="ml-auto hidden items-center gap-1 pr-1 text-[11px] text-muted-foreground sm:flex">
         <HashIcon className="size-3" />
-        time · @ project
+        hours · @ project
       </span>
     </div>
   );

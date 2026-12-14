@@ -125,7 +125,7 @@ export function WeeklyMatrix({ matrix, entries, today }: WeeklyMatrixProps) {
                             style={minutes ? { backgroundColor: heat(rowColor(row), minutes, maxCell) } : undefined}
                             aria-label={`${rowName(row)}, ${longDay(day)}: ${spoken(minutes)}. Show what was logged`}
                           >
-                            {minutes ? formatDuration(minutes) : "0m"}
+                            {formatDuration(minutes)}
                           </motion.button>
                         </PeekPopover>
                       ) : (
