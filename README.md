@@ -215,7 +215,13 @@ make prod-up   # build, start Postgres, apply migrations, start the app on port 
 
 `docker-compose.prod.yml` builds a standalone Next.js server that runs as a non-root user. Settings are read from `.env` when the containers start, so the image itself contains no secrets. Migrations run in a one-off container before the app starts, so updating is `git pull && make prod-up`. The database lives in the `dailo-prod_pgdata` volume, and its password comes from `POSTGRES_PASSWORD` (`make env` generates one). That password only applies when the volume is first created.
 
-Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik. Push notifications, the service worker and installing the app all require HTTPS. Set `APP_URL` to the public address, which sign-in checks requests against. The proxy must also pass the original `Host` header (or `X-Forwarded-Host`), because Next.js rejects form submissions whose origin doesn't match it.
+Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik, running in its own container rather than inside the app's image. Push notifications, the service worker and installing the app all require HTTPS. Set `APP_URL` to the public address, which sign-in checks requests against. The proxy must:
+
+- pass the original `Host` header (or `X-Forwarded-Host`), because Next.js rejects form submissions whose origin doesn't match it;
+- accept request bodies up to 9 MB, because restoring a backup uploads the file;
+- pass responses through without buffering them, so pages can stream.
+
+Caddy and Traefik do all three out of the box. nginx needs `proxy_set_header Host $host;`, `client_max_body_size 10m;` and `proxy_buffering off;`.
 
 ### Images from GitHub Actions
 
@@ -245,7 +251,7 @@ The production image (`docker build --target runner .`, or one from [GitHub Acti
   | `*/15 * * * *` | `curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://dailo:3000/api/cron/reminders` |
   | `0 2 * * *` | `curl -fsS --max-time 900 -H "Authorization: Bearer $CRON_SECRET" http://dailo:3000/api/cron/backup` |
 
-- **HTTPS**: an Ingress or Gateway with TLS for `APP_URL`, which must pass the original `Host` header. GKE Ingress, ingress-nginx and Gateway API controllers do.
+- **HTTPS**: an Ingress or Gateway with TLS for `APP_URL`. Like the [reverse proxy for Docker](#self-hosting-with-docker), it must pass the original `Host` header, accept 9 MB request bodies and not buffer responses. k3s's built-in Traefik does all three as it is, and cert-manager can issue the certificate. Avoid the community ingress-nginx controller: it was retired in March 2026 and no longer gets security fixes.
 - **Security context**: the image runs as user 1000 and works with `runAsNonRoot: true`, `allowPrivilegeEscalation: false` and all capabilities dropped. With `readOnlyRootFilesystem: true`, mount `emptyDir` volumes at `/app/.next/cache` and `/tmp`.
 - **Rolling updates**: on SIGTERM the server finishes the requests it has and exits. A `preStop` sleep of about 5 seconds lets the Service stop routing to the pod first. Sessions, avatars and settings live in Postgres, so any number of replicas can run. Images from CI are built with `NEXT_DEPLOYMENT_ID` set to the commit (pass `--build-arg NEXT_DEPLOYMENT_ID=<commit SHA>` when building yourself). During a rollout, browsers that loaded the previous release then reload instead of mixing old and new code.
 - **Backups to your bucket**: set `BACKUP_GCS_BUCKET` (see [This server's bucket](#this-servers-bucket)) and give the pods' identity `roles/storage.objectUser` on it. With Workload Identity on GKE, grant it to the Kubernetes service account directly:
