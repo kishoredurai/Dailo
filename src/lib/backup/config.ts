@@ -1,9 +1,11 @@
 import { z } from "zod";
 
-export const BACKUP_TARGETS = ["GITHUB", "S3", "GCS"] as const;
+/** SERVER is the bucket set by BACKUP_GCS_BUCKET, written with the server's own Google credentials. */
+export const BACKUP_TARGETS = ["SERVER", "GITHUB", "S3", "GCS"] as const;
 export type BackupTarget = (typeof BACKUP_TARGETS)[number];
 
 export const BACKUP_TARGET_LABELS: Record<BackupTarget, string> = {
+  SERVER: "This server's bucket",
   GITHUB: "GitHub",
   S3: "S3-compatible",
   GCS: "Google Cloud Storage",
@@ -80,11 +82,15 @@ export const gcsConfigSchema = z.object({
     .default(""),
 });
 
+/** Nothing to enter: the server decides the bucket and each account gets its own folder. */
+export const serverConfigSchema = z.object({});
+
 export type GitHubConfig = z.output<typeof githubConfigSchema>;
 export type S3Config = z.output<typeof s3ConfigSchema>;
 export type GcsConfig = z.output<typeof gcsConfigSchema>;
 
 export const backupConfigSchema = z.discriminatedUnion("target", [
+  z.object({ target: z.literal("SERVER"), config: serverConfigSchema }),
   z.object({ target: z.literal("GITHUB"), config: githubConfigSchema }),
   z.object({ target: z.literal("S3"), config: s3ConfigSchema }),
   z.object({ target: z.literal("GCS"), config: gcsConfigSchema }),
@@ -93,6 +99,7 @@ export type BackupConfig = z.output<typeof backupConfigSchema>;
 
 /** Fields never sent back to the browser. Leaving one blank while editing keeps the saved value. */
 export const SECRET_FIELDS = {
+  SERVER: [],
   GITHUB: ["token"],
   S3: ["accessKeyId", "secretAccessKey"],
   GCS: ["serviceAccountJson"],
@@ -100,14 +107,19 @@ export const SECRET_FIELDS = {
 
 /** What the settings page shows of a saved destination. */
 export type BackupConfigPreview =
+  /** location is null once the server no longer has a bucket. */
+  | { target: "SERVER"; location: string | null }
   | { target: "GITHUB"; owner: string; repo: string; branch: string }
   | { target: "S3"; bucket: string; region: string; endpoint: string; accessKeyId: string }
   | { target: "GCS"; projectId: string; bucketName: string; serviceAccount: string | null };
 
 const maskKey = (key: string) => (key.length > 10 ? `${key.slice(0, 4)}…${key.slice(-4)}` : "…");
 
-export function previewBackupConfig({ target, config }: BackupConfig): BackupConfigPreview {
+/** serverLocation is this account's folder in the server's bucket, if the server has one. */
+export function previewBackupConfig({ target, config }: BackupConfig, serverLocation: string | null = null): BackupConfigPreview {
   switch (target) {
+    case "SERVER":
+      return { target, location: serverLocation };
     case "GITHUB":
       return { target, owner: config.owner, repo: config.repo, branch: config.branch };
     case "S3":
@@ -125,6 +137,8 @@ export function previewBackupConfig({ target, config }: BackupConfig): BackupCon
 /** One line naming where backups go, like "you/backups · main" or "s3://bucket". */
 export function describeBackupTarget(preview: BackupConfigPreview): string {
   switch (preview.target) {
+    case "SERVER":
+      return preview.location ?? "This server has no backup bucket anymore";
     case "GITHUB":
       return `${preview.owner}/${preview.repo}${preview.branch ? ` · ${preview.branch}` : ""}`;
     case "S3":

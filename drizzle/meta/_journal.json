@@ -57,6 +57,13 @@
       "when": 1797231901869,
       "tag": "0007_user_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797272379431,
+      "tag": "0008_server_backup_bucket",
+      "breakpoints": true
     }
   ]
 }

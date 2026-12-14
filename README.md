@@ -16,7 +16,7 @@ A daily work log for people who juggle several projects. Type what you did, see 
   - **Download** (top right of both views): the week or month you're looking at, or any custom range of up to 366 days, as Markdown (the same report as above; ranges longer than a week get a per-project table instead of a day-by-day one) or CSV with one row per entry: date, day, project, hours as a plain number, the text, blockers and notes.
 - **Projects**: colors and archiving. Deleting a project keeps its entries as general work.
 - **Reminders**: a daily push notification, Telegram message or Slack/Discord/webhook post, sent only on days you haven't logged anything.
-- **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket or Google Cloud Storage, plus a JSON download and restore.
+- **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket, Google Cloud Storage or the server's own bucket, plus a JSON download and restore.
 - **Accounts**: one admin, whose email and password are set in `.env`. Everyone else signs in with Google.
 - **Profile** (account menu → Profile): your display name, a photo (cropped to a square and scaled down in the browser before upload), your time zone and the Google account you sign in with.
   - The admin can connect Google too, whatever email it uses, and then sign in without the password. Disconnecting needs a sign-in from the last 24 hours, and the account you sign in with can't be disconnected.
@@ -69,6 +69,7 @@ Open [http://localhost:3000](http://localhost:3000) and sign in with the admin's
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Everyone but the admin | "Continue with Google" appears once both are set. See [Sign in with Google](#sign-in-with-google). |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | "Continue with GitHub" | Optional, set up the same way. |
 | `TELEGRAM_BOT_TOKEN` | Telegram reminders | Optional. One bot (from [@BotFather](https://t.me/BotFather)) messages everyone; each person adds their own chat ID in Settings. |
+| `BACKUP_GCS_BUCKET`, `BACKUP_GCS_PREFIX` | "This server's bucket" | Optional. A Google Cloud Storage bucket that the server writes with its own Google credentials, each account in its own folder, plus an optional folder for all of them. See [This server's bucket](#this-servers-bucket). |
 | `BACKUP_TRUST_USERS` | Private instances | Optional, off by default. See [Backups](#backups). |
 | `POSTGRES_PASSWORD` | Production stack | Password of the bundled database in `docker-compose.prod.yml`. Letters and digits only. |
 
@@ -145,6 +146,7 @@ In Settings → Backups, each person connects one destination. Saving checks the
 
 | Destination | Files | Credentials |
 | --- | --- | --- |
+| This server's bucket | `users/<user id>/backups/json/YYYY-MM-DD.json`, `users/<user id>/backups/markdown/YYYY-Www.md` | None: the server's own. Only offered when `BACKUP_GCS_BUCKET` is set |
 | GitHub | `backups/json/YYYY-MM-DD.json`, `backups/markdown/YYYY-Www.md` | A fine-grained token with Contents: Read and write on that one repository |
 | S3-compatible (AWS S3, Cloudflare R2, MinIO, …) | `backups/YYYY/MM/DD.json.gz`, `backups/markdown/YYYY-Www.md` | An access key that can write to the bucket; set the endpoint for anything other than AWS |
 | Google Cloud Storage | `backups/json/YYYY-MM-DD.json`, `backups/markdown/YYYY-Www.md` | A service account JSON key with the Storage Object User role on the bucket |
@@ -153,7 +155,22 @@ GitHub only gets a commit when a file actually changed. Settings shows when the 
 
 **Restore** (Settings → Backups → A copy on this device) accepts a JSON backup or a `.json.gz` file from S3, up to 8 MB. Restoring only adds what's missing: projects are matched by name and entries that already exist are skipped. An entry for a project and day you already have is appended to that entry unless its text is already there. Nothing is overwritten or deleted. The **Download** button next to it saves the same JSON.
 
-Credentials are encrypted with `ENCRYPTION_SECRET` (AES-256-GCM) and never sent back to the browser; Settings only shows masked previews. Because the server connects to whatever a user enters, untrusted accounts are restricted by default. Custom S3 endpoints must be public `https` addresses, and Google Cloud needs a pasted key. On a private instance where you trust every account, set `BACKUP_TRUST_USERS=true`. This allows plain `http` or private-network S3 endpoints, such as MinIO on your LAN. It also lets Google Cloud use the server's own credentials when no key is given, for example the service account on Cloud Run.
+Credentials are encrypted with `ENCRYPTION_SECRET` (AES-256-GCM) and never sent back to the browser; Settings only shows masked previews. Because the server connects to whatever a user enters, untrusted accounts are restricted by default. Custom S3 endpoints must be public `https` addresses, and Google Cloud needs a pasted key. On a private instance where you trust every account, set `BACKUP_TRUST_USERS=true`. This allows plain `http` or private-network S3 endpoints, such as MinIO on your LAN. It also lets Google Cloud use the server's own credentials for any bucket a user names, when no key is given. With sign-ups open, use [This server's bucket](#this-servers-bucket) for that instead.
+
+### This server's bucket
+
+When Dailo runs on Google Cloud (GKE, a VM, Cloud Run), it can back people up to a bucket of yours using the server's own Google credentials, so nobody needs a key:
+
+```bash
+BACKUP_GCS_BUCKET="acme-dailo-backups"
+BACKUP_GCS_PREFIX="dailo"   # optional: a folder for all of Dailo's files in that bucket
+```
+
+Settings → Backups then offers **This server** first. It's opt-in: only people who pick it are backed up there, each into `dailo/users/<their user id>/` and nowhere else. Nobody can pick another bucket or folder this way. Settings shows each person their folder, and each JSON snapshot names the account's email.
+
+The server's service account needs the **Storage Object User** role (`roles/storage.objectUser`) on the bucket. Storage Object Creator isn't enough, because each backup replaces that day's snapshot and the week's report. The credentials come from wherever Google's client libraries find them: Workload Identity on GKE, the VM's service account, or a key file at `GOOGLE_APPLICATION_CREDENTIALS`. A VM or GKE node pool that uses its own service account also needs the Storage **read/write** access scope; the default scope is read-only. If something is missing, **Save and test** says which part.
+
+Anyone who can read the bucket can read everyone's backups there. People can't download from the bucket themselves; to restore, they use their own **Download** copy or ask you for a snapshot from their folder and restore it in Settings. If you later remove `BACKUP_GCS_BUCKET`, their nightly backups fail with a message asking them to pick another destination.
 
 ## Users and admins
 
@@ -210,7 +227,7 @@ src/
 └── lib/
     ├── actions/             Server Actions
     ├── queries/             reads used by pages
-    ├── backup/              exporter, restore and the GitHub, S3 and GCS providers
+    ├── backup/              exporter, restore and the GitHub, S3 and GCS (incl. the server's bucket) providers
     ├── crypto.ts            AES-256-GCM credential vault
     └── push.ts, alerts.ts   Web Push, Telegram and webhooks
 drizzle/                     SQL migrations

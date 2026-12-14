@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { testGCS, uploadToGCS } from "@/lib/backup/providers/gcs";
+import { testGCS, testServerBucket, uploadToGCS, uploadToServerBucket } from "@/lib/backup/providers/gcs";
 import { bundle, SERVICE_ACCOUNT_KEY } from "@/lib/backup/test-fixtures";
 
 const gcs = vi.hoisted(() => {
@@ -70,5 +70,62 @@ describe("testGCS", () => {
     vi.stubEnv("BACKUP_TRUST_USERS", "true");
     await testGCS({ ...config, serviceAccountJson: "" });
     expect(gcs.Storage).toHaveBeenCalledWith(expect.not.objectContaining({ credentials: expect.anything() }));
+
+    gcs.save.mockRejectedValueOnce(Object.assign(new Error("Forbidden"), { code: 403 }));
+    await expect(testGCS({ ...config, serviceAccountJson: "" })).rejects.toThrow("The server's service account can't write to dailo-backups.");
+  });
+});
+
+describe("the server's bucket", () => {
+  beforeEach(() => {
+    vi.stubEnv("BACKUP_GCS_BUCKET", "acme-backups");
+    vi.stubEnv("BACKUP_GCS_PREFIX", "");
+  });
+
+  it("backs up into the account's own folder with the server's credentials", async () => {
+    vi.stubEnv("BACKUP_GCS_PREFIX", "/dailo/");
+
+    await expect(uploadToServerBucket("user-1", bundle)).resolves.toBe("gs://acme-backups/dailo/users/user-1");
+
+    expect(gcs.bucket).toHaveBeenCalledWith("acme-backups");
+    expect(gcs.file.mock.calls.map(([path]) => path)).toEqual([
+      "dailo/users/user-1/backups/json/2026-12-13.json",
+      "dailo/users/user-1/backups/markdown/2026-W49.md",
+      "dailo/users/user-1/backups/markdown/2026-W50.md",
+    ]);
+    expect(gcs.Storage).toHaveBeenCalledWith(expect.not.objectContaining({ credentials: expect.anything() }));
+  });
+
+  it("tests access by writing the README into that folder", async () => {
+    vi.stubEnv("BACKUP_GCS_BUCKET", "gs://acme-backups/");
+
+    await testServerBucket("user-1");
+
+    expect(gcs.bucket).toHaveBeenCalledWith("acme-backups");
+    expect(gcs.file).toHaveBeenCalledWith("users/user-1/backups/README.md");
+  });
+
+  it("fails clearly once the server has no bucket", async () => {
+    vi.stubEnv("BACKUP_GCS_BUCKET", "");
+
+    await expect(uploadToServerBucket("user-1", bundle)).rejects.toThrow("This server has no backup bucket anymore.");
+    expect(gcs.Storage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no credentials", { message: "Could not load the default credentials. Browse to https://cloud.google.com/docs" }, "has no Google Cloud credentials"],
+    ["a VM without a service account", { message: "Could not refresh access token: A Not Found error was returned" }, "has no Google Cloud credentials"],
+    ["read-only access scopes", { code: 403, message: "Provided scope(s) are not authorized" }, "credentials are read-only"],
+    [
+      "a role that can't replace files",
+      { code: 403, message: "sa@p.iam.gserviceaccount.com does not have storage.objects.delete access to the Google Cloud Storage object." },
+      "can add files to acme-backups but not replace them",
+    ],
+    ["a missing role", { code: 403, message: "Forbidden" }, "The server's service account can't write to acme-backups."],
+    ["a missing bucket", { code: 404, message: "Not Found" }, "Bucket acme-backups doesn't exist."],
+  ])("explains %s", async (_case, failure, message) => {
+    gcs.save.mockRejectedValueOnce(Object.assign(new Error(failure.message), failure));
+
+    await expect(testServerBucket("user-1")).rejects.toThrow(message);
   });
 });

@@ -18,7 +18,7 @@ import {
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const workCategoryEnum = pgEnum("work_category", ["PROJECT", "GENERAL"]);
-export const backupProviderEnum = pgEnum("backup_provider", ["NONE", "GITHUB", "S3", "GCS"]);
+export const backupProviderEnum = pgEnum("backup_provider", ["NONE", "GITHUB", "S3", "GCS", "SERVER"]);
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),

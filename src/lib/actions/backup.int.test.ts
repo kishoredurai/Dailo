@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { disconnectBackup, restoreFromBackup, saveBackupDestination, testBackupConnection } from "@/lib/actions/backup";
 import { exportUserData } from "@/lib/backup/exporter";
+import { testServerBucket } from "@/lib/backup/providers/gcs";
 import { testGitHub } from "@/lib/backup/providers/github";
 import { testS3 } from "@/lib/backup/providers/s3";
 import { BackupError } from "@/lib/backup/run";
@@ -15,7 +16,12 @@ import { signInAs } from "@/test/session";
 
 vi.mock("@/lib/backup/providers/github", () => ({ testGitHub: vi.fn(async () => {}), uploadToGitHub: vi.fn() }));
 vi.mock("@/lib/backup/providers/s3", () => ({ testS3: vi.fn(async () => {}), uploadToS3: vi.fn() }));
-vi.mock("@/lib/backup/providers/gcs", () => ({ testGCS: vi.fn(async () => {}), uploadToGCS: vi.fn() }));
+vi.mock("@/lib/backup/providers/gcs", () => ({
+  testGCS: vi.fn(async () => {}),
+  uploadToGCS: vi.fn(),
+  testServerBucket: vi.fn(async () => {}),
+  uploadToServerBucket: vi.fn(),
+}));
 
 const GITHUB = { token: "ghp_secret_token", owner: "kishore", repo: "backups", branch: "" };
 const S3 = { bucket: "dailo", region: "us-east-1", accessKeyId: "AKIAEXAMPLEKEY", secretAccessKey: "s3cr3t", endpoint: "" };
@@ -98,6 +104,27 @@ describe("saveBackupDestination", () => {
     });
     vi.stubEnv("BACKUP_TRUST_USERS", "true");
     expect(await saveBackupDestination("GCS", gcs)).toMatchObject({ ok: true });
+  });
+
+  it("offers this server's bucket only when the server has one, and stores nothing for it", async () => {
+    const user = await signedInUser();
+    vi.stubEnv("BACKUP_GCS_BUCKET", "");
+    vi.stubEnv("BACKUP_GCS_PREFIX", "");
+
+    expect(await saveBackupDestination("SERVER", {})).toMatchObject({ ok: false, error: "This server doesn't have a backup bucket." });
+    expect(await getBackupSettings(user.id)).toMatchObject({ preview: null, serverLocation: null });
+
+    vi.stubEnv("BACKUP_GCS_BUCKET", "acme-backups");
+    await saveBackupDestination("GITHUB", GITHUB);
+    expect(await saveBackupDestination("SERVER", {})).toEqual({ ok: true, data: null });
+
+    expect(testServerBucket).toHaveBeenCalledWith(user.id);
+    expect(await stored(user.id)).toMatchObject({ target: "SERVER", raw: null });
+    const location = `gs://acme-backups/users/${user.id}`;
+    expect(await getBackupSettings(user.id)).toMatchObject({ preview: { target: "SERVER", location }, serverLocation: location });
+
+    vi.stubEnv("BACKUP_GCS_BUCKET", "");
+    expect(await getBackupSettings(user.id)).toMatchObject({ preview: { target: "SERVER", location: null }, serverLocation: null });
   });
 
   it("rejects providers it doesn't know", async () => {

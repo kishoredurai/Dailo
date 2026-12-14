@@ -5,7 +5,7 @@ import { users } from "@/db/schema";
 import { type BackupConfig, backupConfigSchema, type BackupTarget, BACKUP_TARGETS } from "@/lib/backup/config";
 import { buildBackupBundle } from "@/lib/backup/exporter";
 import type { BackupBundle } from "@/lib/backup/format";
-import { testGCS, uploadToGCS } from "@/lib/backup/providers/gcs";
+import { testGCS, testServerBucket, uploadToGCS, uploadToServerBucket } from "@/lib/backup/providers/gcs";
 import { testGitHub, uploadToGitHub } from "@/lib/backup/providers/github";
 import { testS3, uploadToS3 } from "@/lib/backup/providers/s3";
 import { BackupError } from "@/lib/backup/providers/shared";
@@ -24,7 +24,10 @@ export async function loadBackupConfig(userId: string): Promise<StoredBackupConf
     .select({ target: users.activeBackupProvider, encrypted: users.encryptedBackupConfig })
     .from(users)
     .where(eq(users.id, userId));
-  if (!row || row.target === "NONE" || !row.encrypted) return { status: "none" };
+  if (!row || row.target === "NONE") return { status: "none" };
+  // Nothing is stored for the server's bucket: the server decides where it is.
+  if (row.target === "SERVER") return { status: "ready", config: { target: "SERVER", config: {} } };
+  if (!row.encrypted) return { status: "none" };
   const target = row.target as BackupTarget;
   if (!BACKUP_TARGETS.includes(target)) return { status: "none" };
   try {
@@ -35,8 +38,10 @@ export async function loadBackupConfig(userId: string): Promise<StoredBackupConf
   }
 }
 
-export function testBackupTarget(backup: BackupConfig): Promise<void> {
+export function testBackupTarget(userId: string, backup: BackupConfig): Promise<void> {
   switch (backup.target) {
+    case "SERVER":
+      return testServerBucket(userId);
     case "GITHUB":
       return testGitHub(backup.config);
     case "S3":
@@ -46,8 +51,10 @@ export function testBackupTarget(backup: BackupConfig): Promise<void> {
   }
 }
 
-function upload(backup: BackupConfig, bundle: BackupBundle): Promise<string> {
+function upload(userId: string, backup: BackupConfig, bundle: BackupBundle): Promise<string> {
   switch (backup.target) {
+    case "SERVER":
+      return uploadToServerBucket(userId, bundle);
     case "GITHUB":
       return uploadToGitHub(backup.config, bundle);
     case "S3":
@@ -66,7 +73,7 @@ export async function runBackup(userId: string, now: Date = new Date()): Promise
     if (stored.status === "unreadable") {
       throw new BackupError("The saved backup settings can't be read anymore. Enter them again.");
     }
-    const location = await upload(stored.config, await buildBackupBundle(userId, now));
+    const location = await upload(userId, stored.config, await buildBackupBundle(userId, now));
     await db.update(users).set({ lastBackupAt: now, lastBackupError: null }).where(eq(users.id, userId));
     return location;
   } catch (error) {

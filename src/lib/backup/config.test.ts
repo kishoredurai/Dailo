@@ -95,4 +95,12 @@ describe("previewBackupConfig", () => {
     ).toBe("s3://dailo · acc.r2.cloudflarestorage.com");
     expect(describeBackupTarget({ target: "GCS", projectId: "p", bucketName: "dailo", serviceAccount: null })).toBe("gs://dailo");
   });
+
+  it("shows the account's folder in the server's bucket, if it still has one", () => {
+    const preview = previewBackupConfig({ target: "SERVER", config: {} }, "gs://acme/users/u1");
+
+    expect(preview).toEqual({ target: "SERVER", location: "gs://acme/users/u1" });
+    expect(describeBackupTarget(preview)).toBe("gs://acme/users/u1");
+    expect(describeBackupTarget(previewBackupConfig({ target: "SERVER", config: {} }))).toBe("This server has no backup bucket anymore");
+  });
 });

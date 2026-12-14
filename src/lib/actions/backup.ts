@@ -8,7 +8,7 @@ import { users } from "@/db/schema";
 import { type ActionResult, type FieldErrors, fail, ok } from "@/lib/action-result";
 import { BACKUP_TARGETS, type BackupTarget, backupConfigSchema, SECRET_FIELDS } from "@/lib/backup/config";
 import { parseBackup } from "@/lib/backup/format";
-import { trustsUsers } from "@/lib/backup/providers/shared";
+import { serverBackupFolder, trustsUsers } from "@/lib/backup/providers/shared";
 import { type RestoreSummary, restoreBackup } from "@/lib/backup/restore";
 import { BackupError, loadBackupConfig, testBackupTarget } from "@/lib/backup/run";
 import { encryptJson } from "@/lib/crypto";
@@ -45,9 +45,10 @@ export async function saveBackupDestination(target: BackupTarget, values: Record
     const message = "Paste the service account's JSON key.";
     return fail(message, { serviceAccountJson: [message] });
   }
+  if (parsed.data.target === "SERVER" && !serverBackupFolder(user.id)) return fail("This server doesn't have a backup bucket.");
 
   try {
-    await testBackupTarget(parsed.data);
+    await testBackupTarget(user.id, parsed.data);
   } catch (error) {
     if (error instanceof BackupError) return fail(error.message);
     throw error;
@@ -57,7 +58,7 @@ export async function saveBackupDestination(target: BackupTarget, values: Record
     .update(users)
     .set({
       activeBackupProvider: target,
-      encryptedBackupConfig: encryptJson(parsed.data.config, user.id),
+      encryptedBackupConfig: parsed.data.target === "SERVER" ? null : encryptJson(parsed.data.config, user.id),
       lastBackupError: null,
     })
     .where(eq(users.id, user.id));
@@ -71,7 +72,7 @@ export async function testBackupConnection(): Promise<ActionResult> {
   if (stored.status === "none") return fail("Set up a backup destination first.");
   if (stored.status === "unreadable") return fail("The saved backup settings can't be read anymore. Enter them again.");
   try {
-    await testBackupTarget(stored.config);
+    await testBackupTarget(user.id, stored.config);
   } catch (error) {
     if (error instanceof BackupError) return fail(error.message);
     throw error;

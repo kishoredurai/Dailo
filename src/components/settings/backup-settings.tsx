@@ -2,6 +2,7 @@
 
 import {
   AlertTriangleIcon,
+  CloudCogIcon,
   CloudIcon,
   CloudUploadIcon,
   DownloadIcon,
@@ -48,8 +49,13 @@ import { formatTimestamp } from "@/lib/dates";
 import type { BackupSettings as BackupSettingsData } from "@/lib/queries/backup";
 import { cn } from "@/lib/utils";
 
-const TARGET_ICONS: Record<BackupTarget, LucideIcon> = { GITHUB: FolderGit2Icon, S3: ServerIcon, GCS: CloudIcon };
-const TARGET_SHORT_LABELS: Record<BackupTarget, string> = { GITHUB: "GitHub", S3: "S3 · R2 · MinIO", GCS: "Google Cloud" };
+const TARGET_ICONS: Record<BackupTarget, LucideIcon> = { SERVER: CloudCogIcon, GITHUB: FolderGit2Icon, S3: ServerIcon, GCS: CloudIcon };
+const TARGET_SHORT_LABELS: Record<BackupTarget, string> = {
+  SERVER: "This server",
+  GITHUB: "GitHub",
+  S3: "S3 · R2 · MinIO",
+  GCS: "Google Cloud",
+};
 
 type FieldSpec = {
   name: string;
@@ -64,6 +70,7 @@ type FieldSpec = {
 };
 
 const FIELDS: Record<BackupTarget, FieldSpec[]> = {
+  SERVER: [],
   GITHUB: [
     { name: "owner", label: "Owner", placeholder: "your-username", half: true },
     { name: "repo", label: "Repository", placeholder: "dailo-backups", half: true },
@@ -124,15 +131,26 @@ function initialValues(preview: BackupConfigPreview | null): Record<string, stri
 
 type BackupSettingsProps = BackupSettingsData & { timezone: string };
 
-export function BackupSettings({ preview, unreadableTarget, lastBackupAt, lastBackupError, trusted, timezone }: BackupSettingsProps) {
+export function BackupSettings({
+  preview,
+  unreadableTarget,
+  lastBackupAt,
+  lastBackupError,
+  trusted,
+  serverLocation,
+  timezone,
+}: BackupSettingsProps) {
   const [editing, setEditing] = useState(false);
+  const targets = BACKUP_TARGETS.filter((option) => option !== "SERVER" || serverLocation);
+  const saved = preview?.target ?? unreadableTarget;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Backups</CardTitle>
         <CardDescription>
-          Every night Dailo copies your projects and entries to storage you own: JSON you can restore, plus a Markdown report for each week.
+          Every night Dailo copies your projects and entries to the storage you pick: JSON you can restore, plus a Markdown report for each
+          week.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -156,8 +174,10 @@ export function BackupSettings({ preview, unreadableTarget, lastBackupAt, lastBa
         ) : (
           <DestinationForm
             preview={preview}
-            initialTarget={preview?.target ?? unreadableTarget ?? "GITHUB"}
+            targets={targets}
+            initialTarget={saved && targets.includes(saved) ? saved : targets[0]}
             trusted={trusted}
+            serverLocation={serverLocation}
             onClose={preview ? () => setEditing(false) : undefined}
           />
         )}
@@ -230,7 +250,9 @@ function Destination({
           </span>
           <div className="min-w-0">
             <p className="font-medium">{BACKUP_TARGET_LABELS[preview.target]}</p>
-            <p className="truncate font-mono text-xs text-muted-foreground">{describeBackupTarget(preview)}</p>
+            <p className="truncate font-mono text-xs text-muted-foreground" title={describeBackupTarget(preview)}>
+              {describeBackupTarget(preview)}
+            </p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -278,13 +300,17 @@ function Destination({
 
 function DestinationForm({
   preview,
+  targets,
   initialTarget,
   trusted,
+  serverLocation,
   onClose,
 }: {
   preview: BackupConfigPreview | null;
+  targets: BackupTarget[];
   initialTarget: BackupTarget;
   trusted: boolean;
+  serverLocation: string | null;
   onClose?: () => void;
 }) {
   const id = useId();
@@ -333,9 +359,9 @@ function DestinationForm({
           setFormError(null);
         }}
         aria-label="Backup destination"
-        className="grid w-full grid-cols-3"
+        className={cn("grid w-full", targets.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}
       >
-        {BACKUP_TARGETS.map((option) => {
+        {targets.map((option) => {
           const Icon = TARGET_ICONS[option];
           return (
             <ToggleGroupItem
@@ -350,7 +376,20 @@ function DestinationForm({
         })}
       </ToggleGroup>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      {target === "SERVER" && (
+        <div className="flex gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+          <CloudCogIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <p>
+              Nothing to set up. Dailo keeps your backups in its own Google Cloud bucket, in a folder just for you. Whoever runs this server
+              can read them too.
+            </p>
+            <p className="font-mono text-xs break-all text-muted-foreground">{serverLocation}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-4 empty:hidden sm:grid-cols-2">
         {specs.map((spec) => {
           const fieldId = `${id}-${spec.name}`;
           const error = errors[spec.name]?.[0];

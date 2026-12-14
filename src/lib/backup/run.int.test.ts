@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import type { GitHubConfig } from "@/lib/backup/config";
+import { uploadToServerBucket } from "@/lib/backup/providers/gcs";
 import { uploadToGitHub } from "@/lib/backup/providers/github";
 import { BackupError, backupAllUsers, runBackup } from "@/lib/backup/run";
 import { encryptJson } from "@/lib/crypto";
 import * as factories from "@/test/factories";
 
 vi.mock("@/lib/backup/providers/github", () => ({ uploadToGitHub: vi.fn(), testGitHub: vi.fn() }));
+vi.mock("@/lib/backup/providers/gcs", () => ({ uploadToGCS: vi.fn(), testGCS: vi.fn(), uploadToServerBucket: vi.fn(), testServerBucket: vi.fn() }));
 
 const GITHUB: GitHubConfig = { token: "ghp_test", owner: "kishore", repo: "backups", branch: "" };
 const LOCATION = "github.com/kishore/backups";
@@ -68,6 +70,15 @@ describe("runBackup", () => {
 
     await expect(runBackup(user.id)).rejects.toThrow("The backup failed unexpectedly.");
     expect(await backupStatus(user.id)).toMatchObject({ lastBackupError: "The backup failed unexpectedly." });
+  });
+
+  it("backs up to this server's bucket without any saved settings", async () => {
+    const user = await factories.createUser({ activeBackupProvider: "SERVER" });
+    vi.mocked(uploadToServerBucket).mockResolvedValueOnce(`gs://acme-backups/users/${user.id}`);
+
+    await expect(runBackup(user.id)).resolves.toBe(`gs://acme-backups/users/${user.id}`);
+    expect(uploadToServerBucket).toHaveBeenCalledWith(user.id, expect.objectContaining({ json: expect.any(String) }));
+    expect(await backupStatus(user.id)).toMatchObject({ lastBackupError: null });
   });
 
   it("needs a destination it can read", async () => {
