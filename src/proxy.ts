@@ -1,7 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = new Set(["/login", "/register"]);
+const PUBLIC_PATHS = new Set(["/login"]);
 
 // Optimistic check only: it looks for the session cookie without validating it.
 // Pages and actions re-verify the session through requireUser().

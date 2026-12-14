@@ -17,7 +17,7 @@ export function SignupSettings({ open }: { open: boolean }) {
       setOptimisticOpen(next);
       const result = await setSignupsOpen(next).catch(() => null);
       if (!result?.ok) toast.error(result?.error ?? "Couldn't save that. Please try again.");
-      else toast.success(next ? "Anyone can create an account now." : "Sign-ups are closed. Only admins can add people.");
+      else toast.success(next ? "Anyone can join with Google now." : "Sign-ups are closed. Only people you add can sign in.");
     });
   }
 
@@ -26,11 +26,11 @@ export function SignupSettings({ open }: { open: boolean }) {
       <CardContent>
         <Field orientation="horizontal">
           <FieldContent>
-            <FieldLabel htmlFor={`${id}-signups`}>Anyone can create an account</FieldLabel>
+            <FieldLabel htmlFor={`${id}-signups`}>Anyone can join with Google</FieldLabel>
             <FieldDescription>
               {optimisticOpen
-                ? "The sign-up page is open, and signing in with GitHub or Google creates an account."
-                : "Only admins can add people. Everyone who already has an account signs in as usual."}
+                ? "Signing in with Google for the first time creates an account."
+                : "Only people you add can sign in. Everyone who already has an account signs in as usual."}
             </FieldDescription>
           </FieldContent>
           <Switch id={`${id}-signups`} checked={optimisticOpen} onCheckedChange={toggle} disabled={pending} />

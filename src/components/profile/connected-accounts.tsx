@@ -12,11 +12,10 @@ import { authClient } from "@/lib/auth-client";
 import { isSocialProvider, SOCIAL_PROVIDER_LABELS, type SocialProvider } from "@/lib/auth-providers";
 import { formatDateKey, todayKey } from "@/lib/dates";
 import type { LinkedAccount } from "@/lib/queries/account";
-import { cn } from "@/lib/utils";
 
 const ICONS: Record<SocialProvider, typeof GitHubIcon> = { github: GitHubIcon, google: GoogleIcon };
 
-const ENV_PREFIXES: Record<SocialProvider, string> = { github: "GITHUB", google: "GOOGLE" };
+const orList = new Intl.ListFormat("en", { type: "disjunction" });
 
 // Better Auth's codes on the way back from GitHub or Google. The URL's error_description isn't shown, since anyone can write it.
 const LINK_ERRORS: Record<string, (label: string) => string> = {
@@ -24,33 +23,36 @@ const LINK_ERRORS: Record<string, (label: string) => string> = {
   access_denied: (label) => `Connecting ${label} was cancelled.`,
 };
 
-export type ProviderStatus = { provider: SocialProvider; configured: boolean; accounts: LinkedAccount[] };
+/** A provider that's set up on this server, or that the person connected before it was removed. */
+export type ProviderStatus = { provider: SocialProvider; accounts: LinkedAccount[] };
 
 type ConnectedAccountsProps = {
   providers: ProviderStatus[];
   hasPassword: boolean;
-  isAdmin: boolean;
   timezone: string;
 };
 
-export function ConnectedAccounts({ providers, hasPassword, isAdmin, timezone }: ConnectedAccountsProps) {
+export function ConnectedAccounts({ providers, hasPassword, timezone }: ConnectedAccountsProps) {
   useLinkResult();
   const linkedCount = providers.reduce((count, status) => count + status.accounts.length, 0);
   const canDisconnect = hasPassword || linkedCount > 1;
+  const labels = orList.format(providers.map(({ provider }) => SOCIAL_PROVIDER_LABELS[provider]));
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Connected accounts</CardTitle>
-        <CardDescription>Sign in with GitHub or Google instead of typing your password.</CardDescription>
+        <CardDescription>
+          {hasPassword ? `Sign in with ${labels} instead of typing your password.` : "The account you sign in to Dailo with."}
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {providers.flatMap(({ provider, configured, accounts }) =>
+        {providers.flatMap(({ provider, accounts }) =>
           accounts.length > 0
             ? accounts.map((account) => (
                 <LinkedRow key={account.id} account={account} canDisconnect={canDisconnect} timezone={timezone} />
               ))
-            : [<UnlinkedRow key={provider} provider={provider} configured={configured} isAdmin={isAdmin} />],
+            : [<UnlinkedRow key={provider} provider={provider} />],
         )}
       </CardContent>
     </Card>
@@ -81,22 +83,12 @@ function useLinkResult() {
   }, [connected, provider, error, router]);
 }
 
-function ProviderRow({
-  provider,
-  muted = false,
-  detail,
-  children,
-}: {
-  provider: SocialProvider;
-  muted?: boolean;
-  detail: React.ReactNode;
-  children?: React.ReactNode;
-}) {
+function ProviderRow({ provider, detail, children }: { provider: SocialProvider; detail: string; children?: React.ReactNode }) {
   const Icon = ICONS[provider];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full bg-muted", muted && "opacity-50")}>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
           <Icon className="size-4" />
         </span>
         <div className="min-w-0">
@@ -122,12 +114,13 @@ function LinkedRow({ account, canDisconnect, timezone }: { account: LinkedAccoun
     });
   }
 
+  if (!canDisconnect) {
+    return <ProviderRow provider={account.provider} detail={`Connected on ${linkedOn}. It's how you sign in.`} />;
+  }
+
   return (
-    <ProviderRow
-      provider={account.provider}
-      detail={canDisconnect ? `Connected on ${linkedOn}` : `Connected on ${linkedOn}. It's your only way to sign in, so set a password before disconnecting it.`}
-    >
-      <Button variant="ghost" size="sm" disabled={pending || !canDisconnect} onClick={disconnect}>
+    <ProviderRow provider={account.provider} detail={`Connected on ${linkedOn}`}>
+      <Button variant="ghost" size="sm" disabled={pending} onClick={disconnect}>
         {pending && <Spinner />}
         Disconnect
       </Button>
@@ -135,7 +128,7 @@ function LinkedRow({ account, canDisconnect, timezone }: { account: LinkedAccoun
   );
 }
 
-function UnlinkedRow({ provider, configured, isAdmin }: { provider: SocialProvider; configured: boolean; isAdmin: boolean }) {
+function UnlinkedRow({ provider }: { provider: SocialProvider }) {
   const [pending, setPending] = useState(false);
   const label = SOCIAL_PROVIDER_LABELS[provider];
 
@@ -150,27 +143,6 @@ function UnlinkedRow({ provider, configured, isAdmin }: { provider: SocialProvid
       toast.error(error.message ?? `Couldn't connect ${label}. Please try again.`);
       setPending(false);
     }
-  }
-
-  if (!configured) {
-    const prefix = ENV_PREFIXES[provider];
-    return (
-      <ProviderRow
-        provider={provider}
-        muted
-        detail={
-          isAdmin ? (
-            <>
-              Not set up yet. Add <code className="font-mono">{prefix}_CLIENT_ID</code> and{" "}
-              <code className="font-mono">{prefix}_CLIENT_SECRET</code> to <code className="font-mono">.env</code> and restart the
-              app; the README&apos;s &ldquo;Sign in with GitHub or Google&rdquo; section walks through it.
-            </>
-          ) : (
-            "Not set up on this server."
-          )
-        }
-      />
-    );
   }
 
   return (

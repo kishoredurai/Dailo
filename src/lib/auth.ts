@@ -9,18 +9,21 @@ import { defaultStatements } from "better-auth/plugins/admin/access";
 import { z } from "zod";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { ACCOUNT_DISABLED, SIGNUP_CLOSED } from "@/lib/auth-errors";
+import { adminEmail } from "@/lib/admin-config";
+import { ACCOUNT_DISABLED, PASSWORD_ADMIN_ONLY, SIGNUP_CLOSED } from "@/lib/auth-errors";
 import { getEnabledSocialProviders } from "@/lib/auth-providers";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/dates";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/passwords";
-import { hasNoAccounts, signupsOpen } from "@/lib/signups";
+import { signupsOpen } from "@/lib/signups";
 
-// Admins manage accounts but can't impersonate anyone, so they never see what other people log.
+// The ADMIN_EMAIL account is the only admin (see admin-account.ts), so the role can't be given
+// away or passwords set for others. Admins can't impersonate anyone either, so they never see
+// what other people log.
 const ac = createAccessControl(defaultStatements);
 const roles = {
   user: ac.newRole({ user: [], session: [] }),
   admin: ac.newRole({
-    user: ["create", "list", "get", "update", "set-email", "set-role", "ban", "delete", "set-password"],
+    user: ["create", "list", "get", "update", "set-email", "ban", "delete"],
     session: ["list", "revoke"],
   }),
 };
@@ -69,19 +72,28 @@ function createAuth() {
         },
       },
     },
-    disabledPaths: ["/admin/impersonate-user", "/admin/stop-impersonating"],
+    // Only the admin has a password, and it comes from .env, so nobody signs up or changes one here.
+    disabledPaths: [
+      "/sign-up/email",
+      "/change-password",
+      "/request-password-reset",
+      "/reset-password",
+      "/admin/impersonate-user",
+      "/admin/stop-impersonating",
+    ],
     hooks: {
-      // Runs first, so a closed sign-up doesn't reveal which emails already have accounts.
+      // A former admin, or an account from before ADMIN_EMAIL, may still have a password.
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/sign-up/email" && !(await signupsOpen())) throw signupClosed();
+        if (ctx.path !== "/sign-in/email") return;
+        const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
+        if (email !== adminEmail()) throw new APIError("FORBIDDEN", { ...PASSWORD_ADMIN_ONLY });
       }),
     },
     databaseHooks: {
       user: {
         create: {
-          // Every way in, including GitHub and Google. Admins can add people even while sign-ups are closed.
+          // A first Google or GitHub sign-in. The admin can add people even while sign-ups are closed.
           async before(user, ctx) {
-            if (await hasNoAccounts()) return { data: { role: "admin" } };
             if (ctx?.path !== "/admin/create-user" && !(await signupsOpen())) throw signupClosed();
           },
         },

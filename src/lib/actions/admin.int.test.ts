@@ -5,9 +5,7 @@ import { accounts, appSettings, projects, sessions, users, workLogs } from "@/db
 import {
   addAccount,
   deleteAccount,
-  resetAccountPassword,
   setAccountDisabled,
-  setAccountRole,
   setSignupsOpen,
   signOutAccount,
   updateAccountDetails,
@@ -15,8 +13,9 @@ import {
 import { getAuth } from "@/lib/auth";
 import { getSignInMethods } from "@/lib/queries/account";
 import { signupsOpen } from "@/lib/signups";
-import { addPasswordLogin, passwordMatches, signInWithSession } from "@/test/auth";
+import { signInWithGoogle, signInWithSession } from "@/test/auth";
 import * as factories from "@/test/factories";
+import { testRequestHeaders } from "@/test/session";
 
 const NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
 const YOURSELF = { ok: false, error: "Change your own account on your Profile page." };
@@ -42,10 +41,6 @@ async function startSession(userId: string) {
   return (await getAuth().$context).internalAdapter.createSession(userId);
 }
 
-function signInWithPassword(email: string, password: string) {
-  return getAuth().api.signInEmail({ body: { email, password } });
-}
-
 describe("admin actions", () => {
   it("are a 404 for anyone who isn't an admin, and change nothing", async () => {
     const member = await factories.createUser();
@@ -53,11 +48,8 @@ describe("admin actions", () => {
     await signInWithSession(member);
 
     const attempts = [
-      () => addAccount({ name: "Mallory", email: "mallory@example.test", password: "a long enough password", admin: true }),
-      () => setAccountRole(member.id, "admin"),
-      () => setAccountRole(other.id, "admin"),
+      () => addAccount({ name: "Mallory", email: "mallory@example.test" }),
       () => setAccountDisabled(other.id, true),
-      () => resetAccountPassword(other.id, "a long enough password", true),
       () => signOutAccount(other.id),
       () => deleteAccount(other.id),
       () => updateAccountDetails(other.id, { name: "Mallory", email: "mallory@example.test" }),
@@ -78,61 +70,75 @@ describe("admin actions", () => {
     const other = await factories.createUser();
     await signInWithSession({ ...member, isAdmin: true });
 
-    expect(await setAccountRole(other.id, "admin")).toMatchObject({ ok: false });
+    expect(await addAccount({ name: "Mallory", email: "mallory@example.test" })).toMatchObject({ ok: false });
     expect(await setAccountDisabled(other.id, true)).toMatchObject({ ok: false });
     expect(await updateAccountDetails(other.id, { name: "Mallory", email: "mallory@example.test" })).toMatchObject({ ok: false });
     expect(await userRow(other.id)).toMatchObject({ role: "user", banned: false, name: other.name, email: other.email });
+    expect(await db.select({ id: users.id }).from(users)).toHaveLength(2);
   });
 
-  it("add people who can sign in right away, even while sign-ups are closed", async () => {
+  it("never make anyone else an admin or give them a password, even through Better Auth directly", async () => {
+    await signInAsAdmin();
+    const member = await factories.createUser();
+    const headers = testRequestHeaders();
+
+    await expect(getAuth().api.setRole({ body: { userId: member.id, role: "admin" }, headers })).rejects.toMatchObject({
+      status: "FORBIDDEN",
+    });
+    await expect(
+      getAuth().api.setUserPassword({ body: { userId: member.id, newPassword: "a long enough password" }, headers }),
+    ).rejects.toMatchObject({ status: "FORBIDDEN" });
+    await expect(getAuth().api.impersonateUser({ body: { userId: member.id }, headers })).rejects.toMatchObject({
+      status: "FORBIDDEN",
+    });
+    expect(await userRow(member.id)).toMatchObject({ role: "user" });
+    expect(await getSignInMethods(member.id)).toEqual({ hasPassword: false, providers: [] });
+  });
+
+  it("add people whose first Google sign-in joins their account, even while sign-ups are closed", async () => {
     await signInAsAdmin();
     await setSignupsOpen(false);
 
-    expect(await addAccount({ name: "  Ada Lovelace ", email: "Ada@Example.test", password: "analytical engine", admin: false })).toEqual(
-      DONE,
-    );
+    expect(await addAccount({ name: "  Ada Lovelace ", email: "Ada@Example.test" })).toEqual(DONE);
     const [ada] = await db.select().from(users).where(eq(users.email, "ada@example.test"));
-    expect(ada).toMatchObject({ name: "Ada Lovelace", role: "user", banned: false, timezone: "Europe/Berlin" });
-    await expect(signInWithPassword("ada@example.test", "analytical engine")).resolves.toMatchObject({ user: { id: ada.id } });
+    expect(ada).toMatchObject({ name: "Ada Lovelace", role: "user", banned: false, emailVerified: true, timezone: "Europe/Berlin" });
+    expect(await getSignInMethods(ada.id)).toEqual({ hasPassword: false, providers: [] });
 
-    expect(await addAccount({ name: "Grace Hopper", email: "grace@example.test", password: "a long enough password", admin: true })).toEqual(
-      DONE,
-    );
-    expect(await db.select({ role: users.role }).from(users).where(eq(users.email, "grace@example.test"))).toEqual([{ role: "admin" }]);
+    const signIn = await signInWithGoogle("ada@example.test");
+    expect(signIn.data?.user.id).toBe(ada.id);
+    expect(await getSignInMethods(ada.id)).toEqual({ hasPassword: false, providers: ["google"] });
+    expect(await userRow(ada.id)).toMatchObject({ name: "Ada Lovelace" });
+    await expect(signInWithGoogle("grace@example.test")).rejects.toMatchObject({ body: { code: "SIGNUP_CLOSED" } });
   });
 
   it("explain what's wrong with a new account before creating anything", async () => {
     await signInAsAdmin();
     await factories.createUser({ email: "taken@example.test" });
 
-    expect(await addAccount({ name: "Someone", email: "TAKEN@example.test", password: "a long enough password", admin: false })).toEqual({
+    expect(await addAccount({ name: "Someone", email: "TAKEN@example.test" })).toEqual({
       ok: false,
       error: EMAIL_TAKEN,
       fieldErrors: { email: [EMAIL_TAKEN] },
     });
-    expect(await addAccount({ name: " ", email: "not-an-email", password: "short", admin: false })).toMatchObject({
+    expect(await addAccount({ name: " ", email: "not-an-email" })).toMatchObject({
       ok: false,
-      fieldErrors: { name: ["Enter their name."], email: ["Enter a valid email address."], password: ["Use at least 8 characters."] },
+      fieldErrors: { name: ["Enter their name."], email: ["Enter a valid email address."] },
     });
     expect(await db.select({ id: users.id }).from(users)).toHaveLength(2);
   });
 
-  it("change someone's name and the email they sign in with, keeping their password and devices", async () => {
+  it("change someone's name and email, keeping their devices and their Google sign-in", async () => {
     await signInAsAdmin();
-    const member = await factories.createUser({ name: "Ada", email: "ada@example.test" });
-    await addPasswordLogin(member.id, "member password");
-    await startSession(member.id);
+    const joined = await signInWithGoogle("ada@example.test", "google-ada");
+    const memberId = joined.data!.user.id;
 
-    expect(await updateAccountDetails(member.id, { name: "  Ada Lovelace ", email: " Ada.Lovelace@Example.test " })).toEqual(DONE);
-    expect(await userRow(member.id)).toMatchObject({ name: "Ada Lovelace", email: "ada.lovelace@example.test" });
-    expect(await sessionCount(member.id)).toBe(1);
-    await expect(signInWithPassword("ada.lovelace@example.test", "member password")).resolves.toMatchObject({ user: { id: member.id } });
-    await expect(signInWithPassword("ada@example.test", "member password")).rejects.toMatchObject({
-      body: { code: "INVALID_EMAIL_OR_PASSWORD" },
-    });
+    expect(await updateAccountDetails(memberId, { name: "  Ada Lovelace ", email: " Ada.Lovelace@Example.test " })).toEqual(DONE);
+    expect(await userRow(memberId)).toMatchObject({ name: "Ada Lovelace", email: "ada.lovelace@example.test" });
+    expect(await sessionCount(memberId)).toBe(1);
+    expect((await signInWithGoogle("ada@example.test", "google-ada")).data?.user.id).toBe(memberId);
 
-    expect(await updateAccountDetails(member.id, { name: "Countess of Lovelace", email: "ada.lovelace@example.test" })).toEqual(DONE);
-    expect(await userRow(member.id)).toMatchObject({ name: "Countess of Lovelace", email: "ada.lovelace@example.test" });
+    expect(await updateAccountDetails(memberId, { name: "Countess of Lovelace", email: "ada.lovelace@example.test" })).toEqual(DONE);
+    expect(await userRow(memberId)).toMatchObject({ name: "Countess of Lovelace", email: "ada.lovelace@example.test" });
   });
 
   it("explain what's wrong with new details before changing anything", async () => {
@@ -160,25 +166,10 @@ describe("admin actions", () => {
     expect(await userRow(member.id)).toMatchObject({ name: "Ada", email: "ada@example.test" });
   });
 
-  it("make and remove admins", async () => {
-    await signInAsAdmin();
-    const member = await factories.createUser();
-
-    expect(await setAccountRole(member.id, "admin")).toEqual(DONE);
-    expect(await userRow(member.id)).toMatchObject({ role: "admin" });
-    expect(await setAccountRole(member.id, "user")).toEqual(DONE);
-    expect(await userRow(member.id)).toMatchObject({ role: "user" });
-
-    expect(await setAccountRole(member.id, "owner" as never)).toEqual({ ok: false, error: "Unknown role." });
-    expect(await setAccountRole("not-an-id", "admin")).toEqual({ ok: false, error: "That account doesn't exist." });
-  });
-
   it("never change the admin's own account, so they can't lock themselves out", async () => {
     const admin = await signInAsAdmin();
 
-    expect(await setAccountRole(admin.id, "user")).toEqual(YOURSELF);
     expect(await setAccountDisabled(admin.id, true)).toEqual(YOURSELF);
-    expect(await resetAccountPassword(admin.id, "a long enough password", true)).toEqual(YOURSELF);
     expect(await signOutAccount(admin.id)).toEqual(YOURSELF);
     expect(await deleteAccount(admin.id)).toEqual(YOURSELF);
     expect(await updateAccountDetails(admin.id, { name: "Someone else", email: "else@example.test" })).toEqual(YOURSELF);
@@ -188,46 +179,17 @@ describe("admin actions", () => {
 
   it("disable an account: it's signed out everywhere and refused at sign-in until enabled again", async () => {
     await signInAsAdmin();
-    const member = await factories.createUser();
-    await addPasswordLogin(member.id, "member password");
-    await startSession(member.id);
+    const joined = await signInWithGoogle("member@example.test");
+    const memberId = joined.data!.user.id;
 
-    expect(await setAccountDisabled(member.id, true)).toEqual(DONE);
-    expect(await sessionCount(member.id)).toBe(0);
-    await expect(signInWithPassword(member.email, "member password")).rejects.toMatchObject({
-      body: { code: "BANNED_USER", message: "This account is disabled. Ask an admin to turn it back on." },
+    expect(await setAccountDisabled(memberId, true)).toEqual(DONE);
+    expect(await sessionCount(memberId)).toBe(0);
+    await expect(signInWithGoogle("member@example.test")).rejects.toMatchObject({
+      body: { code: "BANNED_USER", message: "This account is disabled. Ask the admin to turn it back on." },
     });
 
-    expect(await setAccountDisabled(member.id, false)).toEqual(DONE);
-    await expect(signInWithPassword(member.email, "member password")).resolves.toMatchObject({ user: { id: member.id } });
-  });
-
-  it("reset a password, signing them out everywhere only when asked", async () => {
-    await signInAsAdmin();
-    const member = await factories.createUser();
-    await addPasswordLogin(member.id, "forgotten password");
-    await startSession(member.id);
-
-    expect(await resetAccountPassword(member.id, "temporary password", false)).toEqual(DONE);
-    expect(await passwordMatches(member.id, "temporary password")).toBe(true);
-    expect(await sessionCount(member.id)).toBe(1);
-
-    expect(await resetAccountPassword(member.id, "another temporary one", true)).toEqual(DONE);
-    expect(await passwordMatches(member.id, "another temporary one")).toBe(true);
-    expect(await sessionCount(member.id)).toBe(0);
-
-    expect(await resetAccountPassword(member.id, "short", false)).toEqual({ ok: false, error: "Use at least 8 characters." });
-    expect(await passwordMatches(member.id, "another temporary one")).toBe(true);
-  });
-
-  it("give a password to someone who so far only signs in with GitHub", async () => {
-    await signInAsAdmin();
-    const member = await factories.createUser();
-    await db.insert(accounts).values({ userId: member.id, providerId: "github", accountId: "gh-member" });
-
-    expect(await resetAccountPassword(member.id, "first password", false)).toEqual(DONE);
-    expect(await getSignInMethods(member.id)).toEqual({ hasPassword: true, providers: ["github"] });
-    expect(await passwordMatches(member.id, "first password")).toBe(true);
+    expect(await setAccountDisabled(memberId, false)).toEqual(DONE);
+    expect((await signInWithGoogle("member@example.test")).data?.user.id).toBe(memberId);
   });
 
   it("sign someone out everywhere without touching anyone else", async () => {
@@ -246,7 +208,7 @@ describe("admin actions", () => {
     const member = await factories.createUser();
     const project = await factories.createProject(member.id);
     await factories.createWorkLog(member.id, { projectId: project.id });
-    await addPasswordLogin(member.id, "member password");
+    await db.insert(accounts).values({ userId: member.id, providerId: "google", accountId: "google-member" });
     const neighbour = await factories.createUser();
     await factories.createWorkLog(neighbour.id);
 

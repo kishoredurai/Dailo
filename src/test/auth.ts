@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { makeSignature } from "better-auth/crypto";
+import { handleOAuthUserInfo } from "better-auth/oauth2";
 import { db } from "@/db";
 import { accounts } from "@/db/schema";
 import { getAuth } from "@/lib/auth";
@@ -15,7 +16,20 @@ export async function signInWithSession(user: CurrentUser) {
   setTestRequestHeaders(new Headers({ cookie: `${context.authCookies.sessionToken.name}=${signed}` }));
 }
 
-/** Gives the user an email-and-password login, the way signing up does. */
+/**
+ * What Better Auth does once Google confirms who signed in: find the account by its Google ID,
+ * else join the account with that email, else create one.
+ */
+export async function signInWithGoogle(email: string, googleId = `google-${email}`) {
+  const context = await getAuth().$context;
+  const endpoint = { context, headers: new Headers() } as unknown as Parameters<typeof handleOAuthUserInfo>[0];
+  return handleOAuthUserInfo(endpoint, {
+    userInfo: { id: googleId, email, emailVerified: true, name: "From Google", image: null },
+    account: { providerId: "google", accountId: googleId },
+  });
+}
+
+/** Gives the user an email-and-password login, the way the admin's comes from .env. */
 export async function addPasswordLogin(userId: string, password: string) {
   const context = await getAuth().$context;
   await db

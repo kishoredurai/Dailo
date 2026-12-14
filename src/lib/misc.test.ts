@@ -25,7 +25,7 @@ describe("postSignInPath", () => {
     expect(postSignInPath("/login-history")).toBe("/login-history");
   });
 
-  it.each(["/login", "/register?x=1", "/welcome", "/welcome/", "/welcome?next=%2Fwelcome", "//evil.com", null])(
+  it.each(["/login", "/login?x=1", "/welcome", "/welcome/", "/welcome?next=%2Fwelcome", "//evil.com", null])(
     "goes home instead of %j",
     (next) => {
       expect(postSignInPath(next)).toBe("/");

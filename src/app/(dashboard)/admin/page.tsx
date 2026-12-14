@@ -1,11 +1,14 @@
+import { AlertTriangleIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AddUserButton } from "@/components/admin/add-user-button";
 import { PeopleList } from "@/components/admin/people-list";
 import { SignupSettings } from "@/components/admin/signup-settings";
 import { PageHeader } from "@/components/page-header";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/lib/admin";
+import { getEnabledSocialProviders } from "@/lib/auth-providers";
 import { addDays, startOfIsoWeek, todayKey } from "@/lib/dates";
 import { listAccounts } from "@/lib/queries/admin";
 import { signupsOpen } from "@/lib/signups";
@@ -28,6 +31,15 @@ async function UsersAdmin() {
         <AddUserButton />
       </PageHeader>
       <div className="flex animate-enter flex-col gap-4 [--stagger:1]">
+        {!getEnabledSocialProviders().includes("google") && (
+          <Alert>
+            <AlertTriangleIcon />
+            <AlertTitle>Google sign-in isn&apos;t set up</AlertTitle>
+            <AlertDescription>
+              Only you can sign in until it is. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env, then run make restart.
+            </AlertDescription>
+          </Alert>
+        )}
         <SignupSettings open={open} />
         <PeopleList accounts={accounts} currentUserId={admin.id} today={today} timezone={admin.timezone} />
       </div>

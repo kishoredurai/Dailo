@@ -17,12 +17,11 @@ A daily work log for people who juggle several projects. Type what you did, see 
 - **Projects**: colors and archiving. Deleting a project keeps its entries as general work.
 - **Reminders**: a daily push notification, Telegram message or Slack/Discord/webhook post, sent only on days you haven't logged anything.
 - **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket or Google Cloud Storage, plus a JSON download and restore.
-- **Accounts**: sign in with email and password, GitHub or Google.
-- **Profile** (account menu → Profile): your display name, a photo (cropped to a square and scaled down in the browser before upload), your time zone, your password, and the GitHub and Google accounts you sign in with.
-  - Change your password, optionally signing out your other devices, or add one to an account that started with GitHub or Google.
-  - Connect GitHub or Google whatever email they use, and disconnect them as long as another way to sign in is left. Disconnecting needs a sign-in from the last 24 hours.
-  - Your email is how you sign in, so only an admin can change it.
-- **Users**: admins add people, change their name or email, reset passwords, disable or delete accounts and can close sign-ups. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
+- **Accounts**: one admin, whose email and password are set in `.env`. Everyone else signs in with Google.
+- **Profile** (account menu → Profile): your display name, a photo (cropped to a square and scaled down in the browser before upload), your time zone and the Google account you sign in with.
+  - The admin can connect Google too, whatever email it uses, and then sign in without the password. Disconnecting needs a sign-in from the last 24 hours, and the account you sign in with can't be disconnected.
+  - Your email is how you sign in, so only the admin can change it. The admin's own email and password are changed in `.env`.
+- **Users**: the admin adds people by their Google email, changes their name or email, disables or deletes accounts and can close sign-ups. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
 - **Installable** as an app on phones and desktops (PWA).
 
 Built with Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, Motion, Drizzle ORM on PostgreSQL 17 and Better Auth.
@@ -32,15 +31,17 @@ Built with Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, Motion, Drizzle ORM 
 Everything runs in Docker, so the only requirement is [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose). You don't need Node.js on your machine.
 
 ```bash
-make env   # create .env with freshly generated secrets
+make env   # create .env with freshly generated secrets, and choose the admin's email and password
 make up    # start Postgres, apply migrations, run the dev server and the cron container
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and create an account; the first one becomes the admin. `make help` lists every command.
+Open [http://localhost:3000](http://localhost:3000) and sign in with the admin's email and password. Everyone else signs in with Google once you've set it up; see [Sign in with Google](#sign-in-with-google). `make help` lists every command.
 
 | Command | What it does |
 | --- | --- |
 | `make up` / `make down` | Start or stop the development stack |
+| `make restart` | Recreate the app container so it reads `.env` again |
+| `make admin-password` | Change the admin's email or password in `.env`, which keeps only a hash of the password. Run `make restart` afterwards |
 | `make logs` | Follow the app logs |
 | `make test` | Unit tests |
 | `make test-integration` | Database tests, run against a separate `dailo_test` database that's created automatically |
@@ -52,42 +53,28 @@ Open [http://localhost:3000](http://localhost:3000) and create an account; the f
 
 ## Configuration
 
-`make env` copies `.env.example` to `.env` and generates the database password, auth, encryption and cron secrets and the VAPID keys. Everything else is filled in by hand:
+`make env` copies `.env.example` to `.env`, generates the database password, auth, encryption and cron secrets and the VAPID keys, and asks for the admin's email and password. Everything else is filled in by hand:
 
 | Variable | Needed for | Notes |
 | --- | --- | --- |
 | `DATABASE_URL` | Always | Postgres connection string. Hosted databases usually need `?sslmode=require`. Transaction poolers (Neon, Supabase, PgBouncer) work. |
 | `APP_URL` | Always | The public URL, such as `https://dailo.example.com`. Sign-in cookies, OAuth callbacks and links in reminders use it. |
 | `AUTH_SECRET` | Always | Signs sessions. Changing it signs everyone out. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | Always | The admin account. `make env` and `make admin-password` set both and store only a hash of the password. See [Users and admins](#users-and-admins). |
+| `ADMIN_NAME` | Optional | The admin's name when the account is created. Without it they're called Admin until they change it on their Profile. |
 | `ENCRYPTION_SECRET` | Always | 64 hex characters. Encrypts saved backup credentials, Telegram chat IDs and webhook URLs. If it changes, people have to enter those again. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Push notifications | Generated by `make env`. New keys mean every device has to turn notifications on again. |
 | `VAPID_SUBJECT` | Push notifications | Still the placeholder `mailto:you@example.com` after `make env`. Replace it with a `mailto:` or `https:` address you own; push services use it to contact you about problems. |
 | `CRON_SECRET` | Reminders and nightly backups | Callers of `/api/cron/*` must send `Authorization: Bearer <CRON_SECRET>`. |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | "Continue with GitHub" | Optional. The button appears once both are set. See [Sign in with GitHub or Google](#sign-in-with-github-or-google). |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google" | Optional, set up the same way. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Everyone but the admin | "Continue with Google" appears once both are set. See [Sign in with Google](#sign-in-with-google). |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | "Continue with GitHub" | Optional, set up the same way. |
 | `TELEGRAM_BOT_TOKEN` | Telegram reminders | Optional. One bot (from [@BotFather](https://t.me/BotFather)) messages everyone; each person adds their own chat ID in Settings. |
 | `BACKUP_TRUST_USERS` | Private instances | Optional, off by default. See [Backups](#backups). |
 | `POSTGRES_PASSWORD` | Production stack | Password of the bundled database in `docker-compose.prod.yml`. Letters and digits only. |
 
-## Sign in with GitHub or Google
+## Sign in with Google
 
-Both are optional and independent: set up one, both or neither. Each needs an OAuth app at the provider whose callback URL points back to Dailo. The examples use `http://localhost:3000`; replace it with your `APP_URL` everywhere.
-
-### GitHub
-
-1. Open [GitHub → Settings → Developer settings → OAuth Apps](https://github.com/settings/developers) and click **New OAuth App**. For an organization, use the organization's Settings → Developer settings instead.
-2. Fill in:
-   - **Application name**: `Dailo`
-   - **Homepage URL**: `http://localhost:3000`
-   - **Authorization callback URL**: `http://localhost:3000/api/auth/callback/github`
-3. Click **Register application**. Copy the **Client ID**, then click **Generate a new client secret** and copy the secret right away; GitHub shows it only once.
-4. Add both to `.env`:
-   ```bash
-   GITHUB_CLIENT_ID="Ov23li…"
-   GITHUB_CLIENT_SECRET="…"
-   ```
-
-A GitHub OAuth app has a single callback URL, so use a separate app for each address Dailo runs at, such as one for `localhost` and one for production.
+Everyone except the admin signs in with Google, so set it up before adding people. GitHub works the same way and is optional. Each needs an OAuth app at the provider whose callback URL points back to Dailo. The examples use `http://localhost:3000`; replace it with your `APP_URL` everywhere.
 
 ### Google
 
@@ -105,16 +92,32 @@ A GitHub OAuth app has a single callback URL, so use a separate app for each add
 
 Google only accepts `https` addresses here, apart from `localhost`.
 
+### GitHub (optional)
+
+1. Open [GitHub → Settings → Developer settings → OAuth Apps](https://github.com/settings/developers) and click **New OAuth App**. For an organization, use the organization's Settings → Developer settings instead.
+2. Fill in:
+   - **Application name**: `Dailo`
+   - **Homepage URL**: `http://localhost:3000`
+   - **Authorization callback URL**: `http://localhost:3000/api/auth/callback/github`
+3. Click **Register application**. Copy the **Client ID**, then click **Generate a new client secret** and copy the secret right away; GitHub shows it only once.
+4. Add both to `.env`:
+   ```bash
+   GITHUB_CLIENT_ID="Ov23li…"
+   GITHUB_CLIENT_SECRET="…"
+   ```
+
+A GitHub OAuth app has a single callback URL, so use a separate app for each address Dailo runs at, such as one for `localhost` and one for production.
+
 ### Turn it on
 
 The app reads `.env` when its container starts, so recreate it:
 
 ```bash
-docker compose up -d --force-recreate app   # development
-make prod-up                                # production
+make restart   # development
+make prod-up   # production
 ```
 
-The sign-in page then shows **Continue with GitHub** and **Continue with Google**. People who already have an account connect them on their Profile, under Connected accounts. A first sign-in with an email that has no account creates one, unless an admin has closed sign-ups. If the email already belongs to an account and the provider has verified it, the login is added to that account.
+The sign-in page then shows **Continue with Google** above the admin's email and password. A first Google sign-in creates an account, unless the admin has closed sign-ups; people the admin added get in either way. If the email already belongs to an account, the Google login joins it. The admin can also connect Google on their Profile, under Connected accounts.
 
 ## Reminders
 
@@ -154,23 +157,29 @@ Credentials are encrypted with `ENCRYPTION_SECRET` (AES-256-GCM) and never sent 
 
 ## Users and admins
 
-The first account on a new instance is its admin. On an existing instance, the migration that added roles made the oldest account the admin. Admins open **Users** from the account menu, where they can:
+Dailo has exactly one admin, and `.env` decides who it is:
 
-- add people with a password to share with them, as regular users or admins;
-- change someone's name or email. They stay signed in, and their password and GitHub or Google sign-ins keep working, but they type the new email from then on;
-- reset someone's password, or give one to an account that only uses GitHub or Google;
-- make or remove admins, and sign someone out everywhere;
-- disable an account, which signs it out and blocks every way of signing in until it's enabled again, or delete it with all its projects and entries;
-- turn off **Anyone can create an account**. Then only admins can add people, and a first-time GitHub or Google sign-in is turned away. Existing accounts sign in as usual.
+- `ADMIN_EMAIL` is the admin's email and `ADMIN_PASSWORD_HASH` a hash of their password. `make env` asks for both and `make admin-password` changes them; the password itself is never stored.
+- Every time the app starts, it creates the admin account if it doesn't exist, enables it, makes it the only admin and puts the `.env` password back. There's no password form in the app: run `make admin-password` and `make restart` instead.
+- Changing `ADMIN_EMAIL` moves the admin account, with its entries, to the new email. If someone already signs in with that email, they become the admin instead and the old admin becomes a regular user.
+- Only the admin signs in with a password. Everyone else continues with Google.
 
-The list shows each person's sign-in methods, when they joined and were last active, and their hours this week and overall. Entries stay private: admins can't open or impersonate other accounts. Admins also can't change their own account there, so nobody can lock themselves out; that's what their Profile is for.
+The admin opens **Users** from the account menu, where they can:
+
+- add people by the email of their Google account. They can sign in with Google right away, even while sign-ups are closed;
+- change someone's name or email. They stay signed in, and their Google sign-in keeps working;
+- sign someone out everywhere;
+- disable an account, which signs it out and blocks signing in until it's enabled again, or delete it with all its projects and entries;
+- turn off **Anyone can join with Google**. Then only people the admin added get in, and a first Google sign-in from anyone else is turned away. Existing accounts sign in as usual.
+
+The list shows how each person signs in, when they joined and were last active, and their hours this week and overall. Entries stay private: the admin can't open or impersonate other accounts. The admin's own account can't be changed there; that's what their Profile and `.env` are for.
 
 ## Deploying
 
 ### Self-hosting with Docker
 
 ```bash
-make env       # or reuse your .env; set APP_URL, VAPID_SUBJECT and anything optional
+make env       # or reuse your .env; set APP_URL, VAPID_SUBJECT, the admin and anything optional
 make prod-up   # build, start Postgres, apply migrations, start the app on port 3000 and the cron container
 ```
 
@@ -184,7 +193,7 @@ Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik. Push 
    ```bash
    docker compose run --rm --no-deps -e DATABASE_URL="postgresql://…?sslmode=require" app npm run db:migrate
    ```
-2. Import the repository into Vercel and add the variables from [Configuration](#configuration), with `APP_URL` set to the production URL.
+2. Import the repository into Vercel and add the variables from [Configuration](#configuration), with `APP_URL` set to the production URL. To get `ADMIN_PASSWORD_HASH` without a `.env`, run `docker compose run --rm --no-deps app node scripts/admin-password.mjs --print`.
 3. Crons come from `vercel.json`. On the Hobby plan, see [Reminders](#reminders).
 
 ## Project layout
@@ -192,11 +201,12 @@ Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik. Push 
 ```
 src/
 ├── app/
-│   ├── (auth)/              login and register
+│   ├── (auth)/              sign-in page
 │   ├── (dashboard)/         Today, Reports (weekly, calendar), Projects, Settings, Profile, Users
 │   └── api/                 auth, avatars, backup (trigger, export), cron (reminders, backup), reports (export)
 ├── components/              UI, grouped by page; components/ui holds shadcn/ui
 ├── db/                      Drizzle schema and connection
+├── instrumentation.ts       sets up the admin from .env when the server starts
 └── lib/
     ├── actions/             Server Actions
     ├── queries/             reads used by pages
@@ -205,5 +215,5 @@ src/
     └── push.ts, alerts.ts   Web Push, Telegram and webhooks
 drizzle/                     SQL migrations
 public/                      manifest.json, sw.js, icons
-scripts/                     cron loop, .env generator, icon generator
+scripts/                     cron loop, .env generator, admin password, icon generator
 ```

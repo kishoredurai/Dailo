@@ -20,8 +20,15 @@ export async function SocialSignIn() {
   return <SocialButtons providers={providers} />;
 }
 
-/** Shows `children` while people can create their own accounts, and `otherwise` once an admin closes sign-ups. */
-export async function IfSignupsOpen({ children, otherwise = null }: { children: React.ReactNode; otherwise?: React.ReactNode }) {
+/** Tells newcomers how to get in: a first Google sign-in creates their account, unless the admin closed sign-ups. */
+export async function NewcomerHint() {
   await connection();
-  return (await signupsOpen()) ? children : otherwise;
+  if (!getEnabledSocialProviders().includes("google")) return null;
+  return (
+    <p className="animate-enter text-center text-sm text-muted-foreground [--stagger:8]">
+      {(await signupsOpen())
+        ? "New to Dailo? Continue with Google to create your account."
+        : "New to Dailo? Ask the admin to add you, then continue with Google."}
+    </p>
+  );
 }

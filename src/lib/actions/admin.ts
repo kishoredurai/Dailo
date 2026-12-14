@@ -9,24 +9,16 @@ import { appSettings } from "@/db/schema";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
 import { requireAdmin } from "@/lib/admin";
 import { getAuth } from "@/lib/auth";
-import { newPasswordSchema } from "@/lib/passwords";
 import { MAX_NAME_LENGTH } from "@/lib/profile";
-import { ROLES, type Role } from "@/lib/roles";
 
 const YOURSELF = "Change your own account on your Profile page.";
 const EMAIL_TAKEN = "Someone already signs in with this email.";
 
-export type NewAccountInput = { name: string; email: string; password: string; admin: boolean };
 export type AccountDetailsInput = { name: string; email: string };
 
 const accountDetailsSchema = z.object({
   name: z.string().trim().min(1, "Enter their name.").max(MAX_NAME_LENGTH, `Use at most ${MAX_NAME_LENGTH} characters.`),
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
-});
-
-const newAccountSchema = accountDetailsSchema.extend({
-  password: newPasswordSchema,
-  admin: z.boolean(),
 });
 
 function invalidForm(error: z.ZodError) {
@@ -40,7 +32,7 @@ function authFailure(error: unknown) {
   return fail(error.body?.message ?? "That didn't work. Please try again.");
 }
 
-/** Signs in an admin and checks the target is someone else, so no admin can lock themselves out. */
+/** Signs in the admin and checks the target is someone else, so the admin can't lock themselves out. */
 async function otherAccount(userId: string): Promise<{ userId: string } | { refused: ActionResult }> {
   const admin = await requireAdmin();
   const parsed = z.uuid().safeParse(userId);
@@ -49,15 +41,18 @@ async function otherAccount(userId: string): Promise<{ userId: string } | { refu
   return { userId: parsed.data };
 }
 
-export async function addAccount(input: NewAccountInput): Promise<ActionResult> {
+/**
+ * Lets someone in even while sign-ups are closed: their first Google sign-in with this email
+ * joins the account. The email counts as verified, because Better Auth only joins those.
+ */
+export async function addAccount(input: AccountDetailsInput): Promise<ActionResult> {
   const admin = await requireAdmin();
-  const parsed = newAccountSchema.safeParse(input);
+  const parsed = accountDetailsSchema.safeParse(input);
   if (!parsed.success) return invalidForm(parsed.error);
 
-  const { name, email, password } = parsed.data;
   try {
     await getAuth().api.createUser({
-      body: { name, email, password, role: parsed.data.admin ? "admin" : "user", data: { timezone: admin.timezone } },
+      body: { ...parsed.data, data: { timezone: admin.timezone, emailVerified: true } },
       headers: await headers(),
     });
   } catch (error) {
@@ -67,7 +62,7 @@ export async function addAccount(input: NewAccountInput): Promise<ActionResult> 
   return ok();
 }
 
-/** Their password and GitHub or Google sign-ins keep working; only the email they type changes. */
+/** Google finds the account by its own ID rather than the email, so their sign-in keeps working. */
 export async function updateAccountDetails(userId: string, input: AccountDetailsInput): Promise<ActionResult> {
   const target = await otherAccount(userId);
   if ("refused" in target) return target.refused;
@@ -75,22 +70,10 @@ export async function updateAccountDetails(userId: string, input: AccountDetails
   if (!parsed.success) return invalidForm(parsed.error);
 
   try {
-    await getAuth().api.adminUpdateUser({ body: { userId: target.userId, data: parsed.data }, headers: await headers() });
-  } catch (error) {
-    return authFailure(error);
-  }
-  refresh();
-  return ok();
-}
-
-export async function setAccountRole(userId: string, role: Role): Promise<ActionResult> {
-  const target = await otherAccount(userId);
-  if ("refused" in target) return target.refused;
-  const parsed = z.enum(ROLES).safeParse(role);
-  if (!parsed.success) return fail("Unknown role.");
-
-  try {
-    await getAuth().api.setRole({ body: { userId: target.userId, role: parsed.data }, headers: await headers() });
+    await getAuth().api.adminUpdateUser({
+      body: { userId: target.userId, data: { ...parsed.data, emailVerified: true } },
+      headers: await headers(),
+    });
   } catch (error) {
     return authFailure(error);
   }
@@ -111,29 +94,6 @@ export async function setAccountDisabled(userId: string, disabled: boolean): Pro
     } else {
       await auth.api.unbanUser({ body: { userId: target.userId }, headers: requestHeaders });
     }
-  } catch (error) {
-    return authFailure(error);
-  }
-  refresh();
-  return ok();
-}
-
-/** Also gives a password to accounts that so far only sign in with GitHub or Google. */
-export async function resetAccountPassword(
-  userId: string,
-  newPassword: string,
-  signOutEverywhere: boolean,
-): Promise<ActionResult> {
-  const target = await otherAccount(userId);
-  if ("refused" in target) return target.refused;
-  const parsed = newPasswordSchema.safeParse(newPassword);
-  if (!parsed.success) return fail(parsed.error.issues[0].message);
-
-  try {
-    const auth = getAuth();
-    const requestHeaders = await headers();
-    await auth.api.setUserPassword({ body: { userId: target.userId, newPassword: parsed.data }, headers: requestHeaders });
-    if (signOutEverywhere) await auth.api.revokeUserSessions({ body: { userId: target.userId }, headers: requestHeaders });
   } catch (error) {
     return authFailure(error);
   }

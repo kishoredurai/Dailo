@@ -28,7 +28,7 @@ export const users = pgTable("users", {
   image: text("image"),
   timezone: text("timezone").default("Asia/Kolkata").notNull(),
 
-  // Better Auth admin plugin. The first account is an admin; a banned account is disabled.
+  // Better Auth admin plugin. The ADMIN_EMAIL account is the only admin; a banned account is disabled.
   role: text("role").default("user").notNull(),
   banned: boolean("banned").default(false).notNull(),
   banReason: text("ban_reason"),

@@ -4,7 +4,7 @@ export function safeRedirectPath(next: string | null | undefined, fallback = "/"
   return next;
 }
 
-const SIGN_IN_FLOW_PATHS = ["/login", "/register", "/welcome"];
+const SIGN_IN_FLOW_PATHS = ["/login", "/welcome"];
 
 /** Where to land after signing in: `next` when it's safe and not part of the sign-in flow itself. */
 export function postSignInPath(next: string | null | undefined): string {

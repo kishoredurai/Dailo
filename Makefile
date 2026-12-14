@@ -7,17 +7,23 @@ RUN      := $(COMPOSE) run --rm app
 RUN_NODB := $(COMPOSE) run --rm --no-deps app
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down logs ps sh install npm lint typecheck test test-integration build icons db-generate db-migrate db-push db-studio db-shell prod-up prod-down prod-logs
+.PHONY: help env admin-password up restart down logs ps sh install npm lint typecheck test test-integration build icons db-generate db-migrate db-push db-studio db-shell prod-up prod-down prod-logs
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-env: ## Create .env with freshly generated secrets
+env: ## Create .env with freshly generated secrets and the admin's email and password
 	$(RUN_NODB) node scripts/generate-env.mjs
+
+admin-password: ## Set the admin's email and password in .env (stores a hash), then run make restart
+	$(RUN_NODB) node scripts/admin-password.mjs
 
 up: ## Start Postgres and the Next.js dev server on http://localhost:3000
 	$(COMPOSE) up -d --build
 	@echo "Dailo is starting on http://localhost:3000 (run 'make logs' to follow output)"
+
+restart: ## Restart the app so it reads .env again
+	$(COMPOSE) up -d --force-recreate app
 
 down: ## Stop all containers
 	$(COMPOSE) down

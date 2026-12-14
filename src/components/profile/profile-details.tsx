@@ -36,7 +36,13 @@ export function ProfileDetails({ name, email, image, timezone, isAdmin }: Profil
             <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
             <Input id={`${id}-email`} type="email" value={email} readOnly className="bg-muted/50 sm:max-w-80" />
             <FieldDescription>
-              You sign in with it. {isAdmin ? "Another admin can change it on the Users page." : "Ask an admin if it needs to change."}
+              {isAdmin ? (
+                <>
+                  You sign in with it. It&apos;s <code className="font-mono">ADMIN_EMAIL</code> in <code className="font-mono">.env</code>.
+                </>
+              ) : (
+                "Ask the admin if it needs to change."
+              )}
             </FieldDescription>
           </Field>
           <TimeZoneField timezone={timezone} />
@@ -214,7 +220,7 @@ function NameField({ name }: { name: string }) {
         {error ? (
           <FieldError id={`${id}-name-message`}>{error}</FieldError>
         ) : (
-          <FieldDescription id={`${id}-name-message`}>Shown in the account menu, and to admins on the Users page.</FieldDescription>
+          <FieldDescription id={`${id}-name-message`}>Shown in the account menu, and to the admin on the Users page.</FieldDescription>
         )}
       </Field>
     </form>

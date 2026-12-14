@@ -44,16 +44,16 @@ export function LoginForm() {
   return (
     <form ref={formRef} onSubmit={onSubmit}>
       <FieldGroup>
-        <Field className="animate-enter [--stagger:3]">
+        <Field className="animate-enter [--stagger:5]">
           <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
           <Input id={`${id}-email`} name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
         </Field>
-        <Field className="animate-enter [--stagger:4]">
+        <Field className="animate-enter [--stagger:6]">
           <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
           <PasswordInput id={`${id}-password`} name="password" autoComplete="current-password" required />
         </Field>
         {error && <FieldError className="motion-safe:animate-in fade-in slide-in-from-top-1">{error}</FieldError>}
-        <Button type="submit" size="lg" disabled={pending || signedIn} className="animate-enter [--stagger:5]">
+        <Button type="submit" size="lg" disabled={pending || signedIn} className="animate-enter [--stagger:7]">
           {signedIn ? <CheckIcon className="motion-safe:animate-in zoom-in-50 fade-in" /> : pending && <Spinner />}
           {signedIn ? "Signed in" : "Sign in"}
         </Button>

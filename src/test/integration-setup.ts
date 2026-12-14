@@ -11,6 +11,10 @@ process.env.VAPID_PRIVATE_KEY ||= "test-vapid-private-key";
 process.env.VAPID_SUBJECT ||= "mailto:test@example.test";
 process.env.AUTH_SECRET ||= "test-auth-secret-".repeat(2);
 process.env.APP_URL ||= "http://localhost:3000";
+// Not taken from the container's .env, which has the real admin.
+process.env.ADMIN_EMAIL = "admin@example.test";
+delete process.env.ADMIN_PASSWORD_HASH;
+delete process.env.ADMIN_NAME;
 const { db } = await import("@/db");
 
 // The real module reads Better Auth cookies from the request; tests pick the user directly.

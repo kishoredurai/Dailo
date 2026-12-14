@@ -3,65 +3,66 @@ import { db } from "@/db";
 import { appSettings, users } from "@/db/schema";
 import { getAuth } from "@/lib/auth";
 import { signupsOpen } from "@/lib/signups";
+import { signInWithGoogle } from "@/test/auth";
 import * as factories from "@/test/factories";
 
-const CLOSED = { body: { code: "SIGNUP_CLOSED", message: "Sign-ups are closed. Ask an admin to add you." } };
-
-function signUp(email: string) {
-  return getAuth().api.signUpEmail({ body: { name: "New Person", email, password: "a long enough password" } });
-}
+const CLOSED = { body: { code: "SIGNUP_CLOSED", message: "Sign-ups are closed. Ask the admin to add you." } };
 
 async function closeSignups() {
   await db.insert(appSettings).values({ signupEnabled: false });
 }
 
-async function roles() {
+async function people() {
   return db.select({ email: users.email, role: users.role }).from(users).orderBy(users.createdAt);
 }
 
-describe("creating an account", () => {
-  it("makes the very first account an admin, even with sign-ups closed, and later ones regular users", async () => {
-    await closeSignups();
+function post(path: string, body: object) {
+  return getAuth().handler(
+    new Request(`${process.env.APP_URL}/api/auth${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: process.env.APP_URL! },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+describe("joining Dailo", () => {
+  it("is open until the admin closes it", async () => {
     expect(await signupsOpen()).toBe(true);
-
-    await signUp("first@example.test");
-    await expect(signUp("second@example.test")).rejects.toMatchObject(CLOSED);
-    await db.delete(appSettings);
-    await signUp("third@example.test");
-
-    expect(await roles()).toEqual([
-      { email: "first@example.test", role: "admin" },
-      { email: "third@example.test", role: "user" },
-    ]);
-  });
-
-  it("is refused while sign-ups are closed, without revealing which emails have accounts", async () => {
-    await factories.createUser({ email: "taken@example.test" });
     await closeSignups();
-
-    await expect(signUp("new@example.test")).rejects.toMatchObject(CLOSED);
-    await expect(signUp("taken@example.test")).rejects.toMatchObject(CLOSED);
-    expect(await db.select({ id: users.id }).from(users)).toHaveLength(1);
+    expect(await signupsOpen()).toBe(false);
   });
 
-  it("is refused for other ways in too, such as a first GitHub or Google sign-in", async () => {
+  it("happens with a first Google sign-in, which makes a regular user even when nobody else has joined", async () => {
+    const joined = await signInWithGoogle("first@example.test");
+
+    expect(joined.data?.user).toMatchObject({ email: "first@example.test" });
+    expect(await people()).toEqual([{ email: "first@example.test", role: "user" }]);
+  });
+
+  it("is refused while sign-ups are closed", async () => {
     await factories.createUser();
     await closeSignups();
-    const context = await getAuth().$context;
 
-    await expect(
-      context.internalAdapter.createUser(
-        { name: "From GitHub", email: "gh@example.test" },
-        { method: "oauth", oauth: { providerId: "github" } },
-      ),
-    ).rejects.toMatchObject(CLOSED);
-    expect(await db.select({ id: users.id }).from(users)).toHaveLength(1);
+    await expect(signInWithGoogle("new@example.test")).rejects.toMatchObject(CLOSED);
+    expect(await people()).toHaveLength(1);
   });
 
-  it("works for everyone while sign-ups are open", async () => {
-    await factories.createUser();
+  it("doesn't stop people who already joined from signing in after sign-ups close", async () => {
+    const joined = await signInWithGoogle("member@example.test");
+    await closeSignups();
 
-    await signUp("new@example.test");
-    expect(await roles()).toEqual([expect.anything(), { email: "new@example.test", role: "user" }]);
+    expect((await signInWithGoogle("member@example.test")).data?.user.id).toBe(joined.data?.user.id);
+  });
+
+  it("can't happen with an email and password, and nobody can set or reset a password over HTTP", async () => {
+    const attempts = [
+      post("/sign-up/email", { name: "Mallory", email: "mallory@example.test", password: "a long enough password" }),
+      post("/change-password", { currentPassword: "old password", newPassword: "a long enough password" }),
+      post("/request-password-reset", { email: "mallory@example.test" }),
+      post("/reset-password", { token: "token", newPassword: "a long enough password" }),
+    ];
+    for (const response of await Promise.all(attempts)) expect(response.status).toBe(404);
+    expect(await people()).toEqual([]);
   });
 });

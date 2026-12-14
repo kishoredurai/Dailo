@@ -3,7 +3,6 @@
 import { UserPlusIcon } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { PasswordInput } from "@/components/auth/password-input";
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -11,13 +10,12 @@ import {
   ResponsiveDialogFooter,
 } from "@/components/responsive-dialog";
 import { Button } from "@/components/ui/button";
-import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 import type { FieldErrors } from "@/lib/action-result";
 import { addAccount } from "@/lib/actions/admin";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/passwords";
+import { MAX_NAME_LENGTH } from "@/lib/profile";
 
 export function AddUserButton() {
   const [open, setOpen] = useState(false);
@@ -32,7 +30,7 @@ export function AddUserButton() {
         open={open}
         onOpenChange={setOpen}
         title="Add user"
-        description="Share the email and password with them. They can sign in right away and change the password on their Profile page."
+        description="They sign in with Google using this email, even while sign-ups are closed."
       >
         <AddUserForm onAdded={() => setOpen(false)} />
       </ResponsiveDialog>
@@ -42,7 +40,6 @@ export function AddUserButton() {
 
 function AddUserForm({ onAdded }: { onAdded: () => void }) {
   const id = useId();
-  const [admin, setAdmin] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, startTransition] = useTransition();
 
@@ -52,12 +49,7 @@ function AddUserForm({ onAdded }: { onAdded: () => void }) {
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const input = {
-      name: String(data.get("name")),
-      email: String(data.get("email")),
-      password: String(data.get("password")),
-      admin,
-    };
+    const input = { name: String(data.get("name")), email: String(data.get("email")) };
 
     startTransition(async () => {
       try {
@@ -67,7 +59,9 @@ function AddUserForm({ onAdded }: { onAdded: () => void }) {
           if (!result.fieldErrors) toast.error(result.error);
           return;
         }
-        toast.success(`Added ${input.name.trim()}`, { description: `They can sign in with ${input.email.trim().toLowerCase()}.` });
+        toast.success(`Added ${input.name.trim()}`, {
+          description: `They can sign in with Google as ${input.email.trim().toLowerCase()}.`,
+        });
         onAdded();
       } catch {
         toast.error("Something went wrong. Please try again.");
@@ -86,7 +80,7 @@ function AddUserForm({ onAdded }: { onAdded: () => void }) {
               name="name"
               placeholder="Ada Lovelace"
               autoComplete="off"
-              maxLength={100}
+              maxLength={MAX_NAME_LENGTH}
               required
               autoFocus
               aria-invalid={error("name") ? true : undefined}
@@ -95,43 +89,22 @@ function AddUserForm({ onAdded }: { onAdded: () => void }) {
             {error("name") && <FieldError>{error("name")}</FieldError>}
           </Field>
           <Field data-invalid={error("email") ? true : undefined}>
-            <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
+            <FieldLabel htmlFor={`${id}-email`}>Google email</FieldLabel>
             <Input
               id={`${id}-email`}
               name="email"
               type="email"
-              placeholder="ada@example.com"
+              placeholder="ada@gmail.com"
               autoComplete="off"
               required
               aria-invalid={error("email") ? true : undefined}
               onChange={() => clear("email")}
             />
-            {error("email") && <FieldError>{error("email")}</FieldError>}
-          </Field>
-          <Field data-invalid={error("password") ? true : undefined}>
-            <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
-            <PasswordInput
-              id={`${id}-password`}
-              name="password"
-              autoComplete="new-password"
-              minLength={MIN_PASSWORD_LENGTH}
-              maxLength={MAX_PASSWORD_LENGTH}
-              required
-              aria-invalid={error("password") ? true : undefined}
-              onChange={() => clear("password")}
-            />
-            {error("password") ? (
-              <FieldError>{error("password")}</FieldError>
+            {error("email") ? (
+              <FieldError>{error("email")}</FieldError>
             ) : (
-              <FieldDescription>At least {MIN_PASSWORD_LENGTH} characters.</FieldDescription>
+              <FieldDescription>The email of the Google account they&apos;ll sign in with.</FieldDescription>
             )}
-          </Field>
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor={`${id}-admin`}>Admin</FieldLabel>
-              <FieldDescription>Admins can add, disable and remove people here. They never see anyone&apos;s entries.</FieldDescription>
-            </FieldContent>
-            <Switch id={`${id}-admin`} checked={admin} onCheckedChange={setAdmin} />
           </Field>
         </FieldGroup>
       </ResponsiveDialogBody>

@@ -12,6 +12,9 @@ import { welcomePath } from "@/lib/redirects";
 
 const ICONS: Record<SocialProvider, typeof GitHubIcon> = { github: GitHubIcon, google: GoogleIcon };
 
+const separator = <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">Admin sign-in</FieldSeparator>;
+
+/** Everyone but the admin signs in this way, so it comes before the password form. */
 export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
   const [pending, setPending] = useState<SocialProvider | null>(null);
 
@@ -29,19 +32,31 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
   }
 
   return (
-    <div className="flex animate-enter flex-col gap-4 [--stagger:6]">
-      <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">or continue with</FieldSeparator>
-      <div className="grid auto-cols-fr grid-flow-col gap-2">
+    <div className="flex flex-col gap-4">
+      <div className="flex animate-enter flex-col gap-2 [--stagger:3]">
         {providers.map((provider) => {
           const Icon = ICONS[provider];
           return (
-            <Button key={provider} variant="outline" disabled={pending !== null} onClick={() => signIn(provider)}>
+            <Button key={provider} variant="outline" size="lg" disabled={pending !== null} onClick={() => signIn(provider)}>
               {pending === provider ? <Spinner /> : <Icon />}
-              {SOCIAL_PROVIDER_LABELS[provider]}
+              Continue with {SOCIAL_PROVIDER_LABELS[provider]}
             </Button>
           );
         })}
       </div>
+      <div className="animate-enter [--stagger:4]">{separator}</div>
+    </div>
+  );
+}
+
+/** Holds the space of one button while the server checks which providers are set up. */
+export function SocialButtonsPlaceholder() {
+  return (
+    <div aria-hidden className="invisible flex flex-col gap-4">
+      <Button variant="outline" size="lg" tabIndex={-1}>
+        Google
+      </Button>
+      {separator}
     </div>
   );
 }

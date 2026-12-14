@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // There's no sign-up form anymore: people join by continuing with Google.
+    return [{ source: "/register", destination: "/login", permanent: false }];
+  },
   async headers() {
     return [
       {

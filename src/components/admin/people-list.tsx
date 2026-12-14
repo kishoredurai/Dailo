@@ -1,22 +1,10 @@
 "use client";
 
-import {
-  EllipsisIcon,
-  KeyRoundIcon,
-  LogOutIcon,
-  ShieldCheckIcon,
-  ShieldIcon,
-  ShieldOffIcon,
-  Trash2Icon,
-  UserCheckIcon,
-  UserRoundPenIcon,
-  UserXIcon,
-} from "lucide-react";
+import { EllipsisIcon, LogOutIcon, ShieldIcon, Trash2Icon, UserCheckIcon, UserRoundPenIcon, UserXIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useId, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { PasswordInput } from "@/components/auth/password-input";
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -42,40 +30,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 import { UserAvatar } from "@/components/user-avatar";
 import type { ActionResult, FieldErrors } from "@/lib/action-result";
-import {
-  deleteAccount,
-  resetAccountPassword,
-  setAccountDisabled,
-  setAccountRole,
-  signOutAccount,
-  updateAccountDetails,
-} from "@/lib/actions/admin";
+import { deleteAccount, setAccountDisabled, signOutAccount, updateAccountDetails } from "@/lib/actions/admin";
 import { SOCIAL_PROVIDER_LABELS } from "@/lib/auth-providers";
 import { addDays, formatDateKey, todayKey } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/passwords";
 import { MAX_NAME_LENGTH } from "@/lib/profile";
 import type { SignInMethods } from "@/lib/queries/account";
 import type { ManagedAccount } from "@/lib/queries/admin";
 import { cn } from "@/lib/utils";
 
-type OptimisticChange =
-  | { type: "role"; id: string; isAdmin: boolean }
-  | { type: "disabled"; id: string; disabled: boolean }
-  | { type: "delete"; id: string };
+type OptimisticChange = { type: "disabled"; id: string; disabled: boolean } | { type: "delete"; id: string };
 
 function applyChange(accounts: ManagedAccount[], change: OptimisticChange) {
   if (change.type === "delete") return accounts.filter((account) => account.id !== change.id);
-  return accounts.map((account) => {
-    if (account.id !== change.id) return account;
-    return change.type === "role" ? { ...account, isAdmin: change.isAdmin } : { ...account, disabled: change.disabled };
-  });
+  return accounts.map((account) => (account.id === change.id ? { ...account, disabled: change.disabled } : account));
 }
 
 const andList = new Intl.ListFormat("en", { type: "conjunction" });
@@ -83,7 +56,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 function signInLabel({ hasPassword, providers }: SignInMethods) {
   const methods = [...(hasPassword ? ["Password"] : []), ...providers.map((provider) => SOCIAL_PROVIDER_LABELS[provider])];
-  return methods.length > 0 ? andList.format(methods) : "No way to sign in";
+  return methods.length > 0 ? andList.format(methods) : "Hasn't signed in yet";
+}
+
+/** What changing someone's email means for how they sign in. */
+function emailHint({ providers }: SignInMethods) {
+  if (providers.length === 0) return "Their first Google sign-in has to use this email.";
+  const labels = andList.format(providers.map((provider) => SOCIAL_PROVIDER_LABELS[provider]));
+  return `They stay signed in, and signing in with ${labels} keeps working.`;
 }
 
 function dayLabel(key: string, today: string) {
@@ -114,8 +94,6 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
   const [, startTransition] = useTransition();
   const [editTarget, setEditTarget] = useState<ManagedAccount | null>(null);
   const [editOpen, setEditOpen] = useState(false);
-  const [resetTarget, setResetTarget] = useState<ManagedAccount | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ManagedAccount | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -126,14 +104,6 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
       if (!result?.ok) toast.error(result?.error ?? "That didn't work. Please try again.");
       else onDone();
     });
-  }
-
-  function setAdmin(account: ManagedAccount, isAdmin: boolean) {
-    run(
-      { type: "role", id: account.id, isAdmin },
-      () => setAccountRole(account.id, isAdmin ? "admin" : "user"),
-      () => toast.success(isAdmin ? `${account.name} is now an admin` : `${account.name} is no longer an admin`),
-    );
   }
 
   function setDisabled(account: ManagedAccount, disabled: boolean) {
@@ -181,11 +151,6 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
                 setEditTarget(account);
                 setEditOpen(true);
               }}
-              onResetPassword={() => {
-                setResetTarget(account);
-                setResetOpen(true);
-              }}
-              onSetAdmin={(isAdmin) => setAdmin(account, isAdmin)}
               onSetDisabled={(disabled) => setDisabled(account, disabled)}
               onSignOut={() => signOut(account)}
               onDelete={() => {
@@ -198,12 +163,11 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
       </motion.ul>
       {optimisticAccounts.length === 1 && (
         <p className="mt-3 text-center text-sm text-muted-foreground">
-          You&apos;re the only one here. Add people, or let anyone create an account.
+          You&apos;re the only one here. Add people, or let anyone in with Google.
         </p>
       )}
 
       <EditDetailsDialog open={editOpen} onOpenChange={setEditOpen} account={editTarget} />
-      <ResetPasswordDialog open={resetOpen} onOpenChange={setResetOpen} account={resetTarget} />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
@@ -225,8 +189,6 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
 
 type AccountActions = {
   onEdit: () => void;
-  onResetPassword: () => void;
-  onSetAdmin: (isAdmin: boolean) => void;
   onSetDisabled: (disabled: boolean) => void;
   onSignOut: () => void;
   onDelete: () => void;
@@ -298,15 +260,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function AccountMenu({
-  account,
-  onEdit,
-  onResetPassword,
-  onSetAdmin,
-  onSetDisabled,
-  onSignOut,
-  onDelete,
-}: AccountActions & { account: ManagedAccount }) {
+function AccountMenu({ account, onEdit, onSetDisabled, onSignOut, onDelete }: AccountActions & { account: ManagedAccount }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -318,14 +272,6 @@ function AccountMenu({
         <DropdownMenuItem onSelect={onEdit}>
           <UserRoundPenIcon />
           Edit name and email…
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onResetPassword}>
-          <KeyRoundIcon />
-          {account.signIn.hasPassword ? "Reset password…" : "Set a password…"}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onSetAdmin(!account.isAdmin)}>
-          {account.isAdmin ? <ShieldOffIcon /> : <ShieldCheckIcon />}
-          {account.isAdmin ? "Remove admin" : "Make admin"}
         </DropdownMenuItem>
         {!account.disabled && (
           <DropdownMenuItem onSelect={onSignOut}>
@@ -435,9 +381,7 @@ function EditDetailsForm({ account, onDone }: { account: ManagedAccount; onDone:
             {error("email") ? (
               <FieldError>{error("email")}</FieldError>
             ) : (
-              <FieldDescription>
-                They stay signed in, and their password and any GitHub or Google sign-in keep working.
-              </FieldDescription>
+              <FieldDescription>{emailHint(account.signIn)}</FieldDescription>
             )}
           </Field>
         </FieldGroup>
@@ -451,103 +395,6 @@ function EditDetailsForm({ account, onDone }: { account: ManagedAccount; onDone:
         <Button type="submit" disabled={pending || !changed}>
           {pending && <Spinner />}
           Save
-        </Button>
-      </ResponsiveDialogFooter>
-    </form>
-  );
-}
-
-function ResetPasswordDialog({ open, onOpenChange, account }: AccountDialogProps) {
-  const hasPassword = account?.signIn.hasPassword ?? true;
-
-  return (
-    <ResponsiveDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={hasPassword ? "Reset password" : "Set a password"}
-      description={
-        account &&
-        (hasPassword
-          ? `Choose a new password for ${account.name} and share it with them. They can change it on their Profile page.`
-          : `Give ${account.name} a password so they can also sign in with ${account.email}. Share it with them.`)
-      }
-    >
-      {account && <ResetPasswordForm key={account.id} account={account} onDone={() => onOpenChange(false)} />}
-    </ResponsiveDialog>
-  );
-}
-
-function ResetPasswordForm({ account, onDone }: { account: ManagedAccount; onDone: () => void }) {
-  const id = useId();
-  const canSignOut = !account.disabled;
-  // Adding a password to a GitHub or Google account doesn't need to sign them out.
-  const [signOut, setSignOut] = useState(account.signIn.hasPassword);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get("password"));
-    const signOutEverywhere = canSignOut && signOut;
-
-    startTransition(async () => {
-      const result = await resetAccountPassword(account.id, password, signOutEverywhere).catch(() => null);
-      if (!result?.ok) {
-        setError(result?.error ?? "Something went wrong. Please try again.");
-        return;
-      }
-      toast.success(`New password set for ${account.name}`, {
-        description: signOutEverywhere ? "They're signed out everywhere until they sign in again." : "Share it with them.",
-      });
-      onDone();
-    });
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <ResponsiveDialogBody>
-        {/* Tells password managers whose login this is, so it isn't saved as the admin's own. */}
-        <input type="email" name="username" autoComplete="username" value={account.email} readOnly hidden />
-        <FieldGroup>
-          <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={`${id}-password`}>New password</FieldLabel>
-            <PasswordInput
-              id={`${id}-password`}
-              name="password"
-              autoComplete="new-password"
-              minLength={MIN_PASSWORD_LENGTH}
-              maxLength={MAX_PASSWORD_LENGTH}
-              required
-              autoFocus
-              aria-invalid={error ? true : undefined}
-              onChange={() => setError(null)}
-            />
-            {error ? (
-              <FieldError>{error}</FieldError>
-            ) : (
-              <FieldDescription>At least {MIN_PASSWORD_LENGTH} characters.</FieldDescription>
-            )}
-          </Field>
-          {canSignOut && (
-            <Field orientation="horizontal">
-              <FieldContent>
-                <FieldLabel htmlFor={`${id}-sign-out`}>Sign them out everywhere</FieldLabel>
-                <FieldDescription>They&apos;ll need to sign in again on every device.</FieldDescription>
-              </FieldContent>
-              <Switch id={`${id}-sign-out`} checked={signOut} onCheckedChange={setSignOut} />
-            </Field>
-          )}
-        </FieldGroup>
-      </ResponsiveDialogBody>
-      <ResponsiveDialogFooter>
-        <ResponsiveDialogClose asChild>
-          <Button type="button" variant="outline">
-            Cancel
-          </Button>
-        </ResponsiveDialogClose>
-        <Button type="submit" disabled={pending}>
-          {pending && <Spinner />}
-          {account.signIn.hasPassword ? "Reset password" : "Set password"}
         </Button>
       </ResponsiveDialogFooter>
     </form>
