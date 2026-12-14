@@ -1,10 +1,20 @@
 import Link from "next/link";
-import { ViewTransition } from "react";
+import { useId, ViewTransition } from "react";
+import {
+  FOLD,
+  FRAME_PATH,
+  FRAME_PIECES,
+  FRAME_WIDTH,
+  GAP,
+  LEG_BASE_PATH,
+  LOGO_VIEWBOX,
+  type LogoPaint,
+  WAVE_CUT_PATH,
+  WAVE_PAINT,
+  WAVE_PATH,
+  WAVE_WIDTH,
+} from "@/components/logo-art";
 import { cn } from "@/lib/utils";
-
-// An inline path rather than <ZapIcon />, so CSS can animate its stroke.
-const BOLT_PATH =
-  "M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z";
 
 /**
  * Every mounted mark uses this name, so navigating from the sign-in card to the
@@ -14,52 +24,128 @@ export const LOGO_TRANSITION_NAME = "dailo-logo";
 
 type LogoMarkProps = {
   className?: string;
-  /** Pops the mark in and draws the bolt. */
+  /** Draws the D and then the wave, and bounces when the check lands. */
   intro?: boolean;
-  /** Keeps a soft pulse and a shine sweeping across the mark. */
+  /** Keeps a soft glow behind the mark and sends a glint up the wave every few seconds. */
   ambient?: boolean;
-  /** Jolts the bolt when an ancestor with `group/logo` is hovered. */
-  hoverZap?: boolean;
+  /** Sends a glint up the wave when an ancestor with `group/logo` is hovered. */
+  hoverGlint?: boolean;
 };
 
-export function LogoMark({ className, intro = false, ambient = false, hoverZap = false }: LogoMarkProps) {
+function Gradient({ id, paint }: { id: string; paint: LogoPaint }) {
   return (
-    <span className={cn("relative isolate flex size-8 shrink-0 rounded-xl", className)}>
+    <linearGradient
+      id={id}
+      gradientUnits="userSpaceOnUse"
+      x1={paint.from[0]}
+      y1={paint.from[1]}
+      x2={paint.to[0]}
+      y2={paint.to[1]}
+    >
+      {paint.stops.map(([offset, color, opacity]) => (
+        <stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
+      ))}
+    </linearGradient>
+  );
+}
+
+/** Masks span the whole mark, wave caps included, rather than each masked element's own box. */
+const MASK_BOX = { maskUnits: "userSpaceOnUse", x: -10, y: -10, width: 120, height: 120 } as const;
+
+export function LogoMark({ className, intro = false, ambient = false, hoverGlint = false }: LogoMarkProps) {
+  // The header mark and a sign-in mark can be on the page together during a morph.
+  const id = useId().replace(/[^\w-]/g, "");
+  const url = (name: string) => `url(#${id}-${name})`;
+
+  return (
+    <span className={cn("relative isolate inline-flex size-8 shrink-0", className)}>
       {ambient && (
         <span
           aria-hidden
-          className="absolute inset-0 -z-10 rounded-[inherit] bg-indigo-500/50 motion-safe:animate-logo-ring motion-reduce:hidden"
+          className="absolute -inset-1/3 -z-10 rounded-full bg-radial from-transparent from-30% via-logo-cyan/25 via-50% to-transparent to-70% motion-safe:animate-logo-glow motion-reduce:hidden"
         />
       )}
-      <span
-        className={cn(
-          "relative flex size-full items-center justify-center overflow-hidden rounded-[inherit] bg-linear-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30",
-          intro && "motion-safe:animate-logo-pop",
-        )}
+      <svg
+        viewBox={LOGO_VIEWBOX}
+        aria-hidden
+        className={cn("block size-full overflow-visible", intro && "motion-safe:animate-logo-land")}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-          className={cn("size-[55%]", hoverZap && "motion-safe:group-hover/logo:animate-logo-zap")}
-        >
+        <defs>
+          {FRAME_PIECES.map((piece, i) => (
+            <Gradient key={i} id={`${id}-frame-${i}`} paint={piece.paint} />
+          ))}
+          <Gradient id={`${id}-fold`} paint={FOLD.paint} />
+          <clipPath id={`${id}-fold-clip`}>
+            <circle {...FOLD.clip} />
+          </clipPath>
+          <Gradient id={`${id}-wave`} paint={WAVE_PAINT} />
+          <mask id={`${id}-cut`} {...MASK_BOX}>
+            <rect x={-10} y={-10} width={120} height={120} fill="#fff" />
+            <path d={WAVE_CUT_PATH} fill="none" stroke="#000" strokeWidth={WAVE_WIDTH + 2 * GAP} />
+          </mask>
+          {intro && (
+            <>
+              <mask id={`${id}-draw-frame`} {...MASK_BOX}>
+                <path
+                  d={FRAME_PATH}
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth={FRAME_WIDTH + 2}
+                  pathLength={1}
+                  className="[stroke-dasharray:1_2] motion-safe:animate-logo-draw"
+                />
+              </mask>
+              <mask id={`${id}-draw-wave`} {...MASK_BOX}>
+                <path
+                  d={WAVE_PATH}
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth={FRAME_WIDTH + 2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  pathLength={1}
+                  className="[stroke-dasharray:1_2] motion-safe:animate-logo-draw-wave"
+                />
+              </mask>
+            </>
+          )}
+        </defs>
+        <g mask={url("cut")}>
+          <g mask={intro ? url("draw-frame") : undefined} fill="none" strokeWidth={FRAME_WIDTH}>
+            {FRAME_PIECES.map((piece, i) => (
+              <path key={i} d={piece.d} stroke={url(`frame-${i}`)} />
+            ))}
+            <path d={FOLD.d} stroke={url("fold")} clipPath={url("fold-clip")} />
+          </g>
+        </g>
+        <g mask={intro ? url("draw-wave") : undefined}>
+          <path d={LEG_BASE_PATH} fill={url("wave")} />
           <path
-            d={BOLT_PATH}
-            pathLength={1}
-            className={cn(intro && "[stroke-dasharray:1] motion-safe:animate-logo-draw")}
+            d={WAVE_PATH}
+            fill="none"
+            stroke={url("wave")}
+            strokeWidth={WAVE_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
-        </svg>
-        {ambient && (
-          <span
-            aria-hidden
-            className="absolute inset-y-0 left-0 w-1/2 bg-linear-to-r from-transparent via-white/45 to-transparent motion-safe:animate-logo-shine motion-reduce:hidden"
+        </g>
+        {(ambient || hoverGlint) && (
+          <path
+            d={WAVE_PATH}
+            fill="none"
+            stroke="#fff"
+            strokeWidth={WAVE_WIDTH / 2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            pathLength={1}
+            className={cn(
+              "opacity-0 [stroke-dasharray:0.12_2] [stroke-dashoffset:0.2]",
+              ambient && "motion-safe:animate-logo-glint",
+              hoverGlint && "motion-safe:group-hover/logo:animate-logo-glint-once",
+            )}
           />
         )}
-      </span>
+      </svg>
     </span>
   );
 }
@@ -68,7 +154,7 @@ export function Logo({ href = "/", className }: { href?: string; className?: str
   return (
     <Link href={href} className={cn("group/logo flex items-center gap-2 font-semibold tracking-tight", className)}>
       <ViewTransition name={LOGO_TRANSITION_NAME} share="logo-morph" default="none">
-        <LogoMark hoverZap />
+        <LogoMark hoverGlint />
       </ViewTransition>
       <span className="text-base">Dailo</span>
     </Link>

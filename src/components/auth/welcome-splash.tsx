@@ -38,7 +38,7 @@ export function WelcomeSplash({ children }: { children: React.ReactNode }) {
 const subscribeNoop = () => () => {};
 
 export function WelcomeMark() {
-  // Server HTML (a full page load, like returning from OAuth) pops the mark in. After an
+  // Server HTML (a full page load, like returning from OAuth) draws the mark in. After an
   // in-app sign-in React creates it on the client, and it morphs over from the sign-in card instead.
   const fromServer = useSyncExternalStore(
     subscribeNoop,
@@ -46,5 +46,5 @@ export function WelcomeMark() {
     () => true,
   );
   const [intro] = useState(fromServer);
-  return <LogoMark className="size-20 rounded-3xl" intro={intro} ambient />;
+  return <LogoMark className="size-20" intro={intro} ambient />;
 }

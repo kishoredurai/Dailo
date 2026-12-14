@@ -1,35 +1,28 @@
 // Renders the app icons from the logo mark: `npm run icons` (inside Docker: `make icons`).
 import { mkdir, writeFile } from "node:fs/promises";
 import sharp from "sharp";
+import { logoSvgContent } from "../src/components/logo-art.ts";
 
-// lucide "zap", the glyph in <LogoMark />.
-const ZAP =
-  "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z";
-
-/** A square icon: indigo-to-violet tile with the bolt at `glyph` of its width. */
-function tile({ radius, glyph, background = true }) {
-  const scale = (512 * glyph) / 24;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6366f1"/>
-      <stop offset="1" stop-color="#7c3aed"/>
-    </linearGradient>
-  </defs>
-  ${background ? `<rect width="512" height="512" rx="${512 * radius}" fill="url(#bg)"/>` : ""}
-  <g transform="translate(256 256) scale(${scale}) translate(-12 -12)">
-    <path d="${ZAP}" fill="#fff" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-</svg>`;
+/**
+ * A square icon with the mark centered at `mark` of its width, on a white tile whose corners are
+ * rounded to `radius` of its width, or on nothing when `tile` is false.
+ */
+function icon({ mark, radius = 0, tile = true, flat }) {
+  const inset = (100 - 100 * mark) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">${
+    tile ? `<rect width="100" height="100" rx="${100 * radius}" fill="#fff"/>` : ""
+  }<g transform="translate(${inset} ${inset}) scale(${mark})">${logoSvgContent({ flat })}</g></svg>`;
 }
 
-const rounded = tile({ radius: 0.225, glyph: 0.55 });
-// Maskable icons are cropped to a circle of 80% diameter, so the tile is full bleed and the bolt smaller.
-const maskable = tile({ radius: 0, glyph: 0.46 });
+// Browser tabs are small, so the favicon is the bare mark at nearly full size.
+const bare = icon({ mark: 0.94, tile: false });
+const rounded = icon({ mark: 0.64, radius: 0.225 });
+// Maskable icons are cropped to a circle of 80% diameter, which the D's square corners must stay inside.
+const maskable = icon({ mark: 0.54 });
 // iOS rounds the corners itself and shows transparency as black.
-const apple = tile({ radius: 0, glyph: 0.55 });
+const apple = icon({ mark: 0.64 });
 // Android tints the notification badge itself and only reads its alpha channel.
-const badge = tile({ radius: 0, glyph: 0.8, background: false });
+const badge = icon({ mark: 0.84, tile: false, flat: "#fff" });
 
 const png = (svg, size) => sharp(Buffer.from(svg)).resize(size, size).png().toBuffer();
 
@@ -63,8 +56,8 @@ const outputs = {
   "public/icons/maskable-512.png": png(maskable, 512),
   "public/icons/badge-96.png": png(badge, 96),
   "src/app/apple-icon.png": png(apple, 180),
-  "src/app/icon.svg": Promise.resolve(Buffer.from(rounded)),
-  "src/app/favicon.ico": Promise.all([16, 32, 48].map(async (size) => ({ size, data: await png(rounded, size) }))).then(ico),
+  "src/app/icon.svg": Promise.resolve(Buffer.from(bare)),
+  "src/app/favicon.ico": Promise.all([16, 32, 48].map(async (size) => ({ size, data: await png(bare, size) }))).then(ico),
 };
 
 for (const [path, data] of Object.entries(outputs)) {

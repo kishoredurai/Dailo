@@ -49,11 +49,16 @@
 }
 
 @theme {
-  --animate-logo-pop: logo-pop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-logo-draw: logo-draw 1.2s cubic-bezier(0.65, 0, 0.35, 1) 0.2s both;
-  --animate-logo-ring: logo-ring 3s cubic-bezier(0.16, 1, 0.3, 1) 0.9s infinite both;
-  --animate-logo-shine: logo-shine 5s ease-in-out 1.1s infinite both;
-  --animate-logo-zap: logo-zap 0.6s ease-in-out;
+  /* From the logo's gradient. */
+  --color-logo-blue: #2759d4;
+  --color-logo-cyan: #13b6d0;
+  --color-logo-teal: #149293;
+  --animate-logo-draw: logo-draw 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.05s both;
+  --animate-logo-draw-wave: logo-draw-wave 0.5s cubic-bezier(0.33, 1, 0.68, 1) 0.65s both;
+  --animate-logo-land: logo-land 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 1.1s both;
+  --animate-logo-glow: logo-glow 4s ease-in-out infinite both;
+  --animate-logo-glint: logo-glint 4.5s ease-in-out 1.7s infinite both;
+  --animate-logo-glint-once: logo-glint-once 0.9s ease-out both;
   --animate-float: float 6s ease-in-out 1s infinite;
   --animate-aurora: aurora 18s ease-in-out infinite;
   --animate-aurora-reverse: aurora 24s ease-in-out -6s infinite reverse;
@@ -110,71 +115,75 @@
   }
 }
 
-@keyframes logo-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.3) rotate(-30deg);
-  }
-}
-
-/* The bolt path uses pathLength="1", so a dash of 1 is the whole outline. */
+/*
+ * The logo's reveal paths use pathLength="1" and a dash of 1 followed by a longer gap, so an
+ * offset of 1 hides the whole path. The wave's starts further back to hide its round cap too.
+ */
 @keyframes logo-draw {
-  0% {
+  from {
     stroke-dashoffset: 1;
-    fill-opacity: 0;
-    opacity: 0;
   }
-  10% {
-    opacity: 1;
-  }
-  65% {
+  to {
     stroke-dashoffset: 0;
-    fill-opacity: 0;
-  }
-  100% {
-    stroke-dashoffset: 0;
-    fill-opacity: 1;
-    opacity: 1;
   }
 }
 
-@keyframes logo-ring {
-  0% {
-    opacity: 0;
-    transform: scale(1);
+@keyframes logo-draw-wave {
+  from {
+    stroke-dashoffset: 1.15;
   }
-  10% {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes logo-land {
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@keyframes logo-glow {
+  0%,
+  100% {
     opacity: 0.6;
+    transform: scale(0.94);
   }
-  70%,
-  100% {
-    opacity: 0;
-    transform: scale(1.8);
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
   }
 }
 
-@keyframes logo-shine {
+/* A short dash of light runs up the wave and out through the check, then rests. */
+@keyframes logo-glint {
   0% {
-    transform: translateX(-120%) skewX(-20deg);
+    stroke-dashoffset: 0.2;
+    opacity: 0;
   }
-  25%,
+  5%,
+  22% {
+    opacity: 0.4;
+  }
+  28%,
   100% {
-    transform: translateX(320%) skewX(-20deg);
+    stroke-dashoffset: -1.05;
+    opacity: 0;
   }
 }
 
-@keyframes logo-zap {
-  15% {
-    transform: scale(1.25) rotate(-14deg);
+@keyframes logo-glint-once {
+  0% {
+    stroke-dashoffset: 0.2;
+    opacity: 0;
   }
-  35% {
-    transform: scale(1.1) rotate(10deg);
+  15%,
+  80% {
+    opacity: 0.4;
   }
-  55% {
-    transform: scale(1.05) rotate(-6deg);
-  }
-  75% {
-    transform: rotate(3deg);
+  100% {
+    stroke-dashoffset: -1.05;
+    opacity: 0;
   }
 }
 

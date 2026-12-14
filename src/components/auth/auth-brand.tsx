@@ -13,7 +13,7 @@ export function AuthBrand() {
   return (
     <div className="flex items-center gap-3 motion-safe:animate-float">
       <ViewTransition name={LOGO_TRANSITION_NAME} share="logo-morph" default="none">
-        <LogoMark className="size-11 rounded-2xl" intro ambient />
+        <LogoMark className="size-11" intro ambient />
       </ViewTransition>
       <SplitText text="Dailo" by="letter" delay={0.35} className="text-2xl font-semibold tracking-tight" />
     </div>

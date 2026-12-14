@@ -52,7 +52,7 @@ export default function WelcomePage() {
           aria-label="Opening your workspace"
           className="h-1 w-40 overflow-hidden rounded-full bg-foreground/10"
         >
-          <div className="h-full origin-left rounded-full bg-linear-to-r from-indigo-500 to-violet-500 motion-safe:animate-progress" />
+          <div className="h-full origin-left rounded-full bg-linear-to-r from-logo-blue via-logo-cyan to-logo-teal motion-safe:animate-progress" />
         </div>
       </div>
     </WelcomeSplash>
