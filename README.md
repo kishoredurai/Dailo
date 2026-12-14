@@ -219,7 +219,7 @@ Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik. Push 
 
 ### Images from GitHub Actions
 
-`.github/workflows/ci.yml` runs on every push to `main`, every `v*` tag and every pull request. It runs lint, the type check, the unit tests and the integration tests against Postgres 17. When those pass, it builds the production image and publishes it to the GitHub Container Registry as `ghcr.io/<owner>/<repo>`, in lowercase:
+`.github/workflows/ci.yml` runs on every push to `main`, every `v*` tag, every pull request, and when you start it by hand from the Actions tab. It runs lint, the type check, the unit tests and the integration tests against Postgres 17. When those pass, it builds the production image and publishes it to the GitHub Container Registry as `ghcr.io/<owner>/<repo>`, in lowercase:
 
 | Tag | Points at |
 | --- | --- |
@@ -227,7 +227,9 @@ Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik. Push 
 | `sha-<short commit>` | One commit. Deploy these, so every rollout is a new image |
 | `1.4.2`, `1.4` | The release tagged `v1.4.2` |
 
-Pull requests build the image without publishing it. The workflow only uses the built-in `GITHUB_TOKEN`, so there are no secrets to add. GitHub creates the package as private on the first push: make it public in the package's settings, or give the cluster an image pull secret made from a token with `read:packages`. Images are built for `linux/amd64`; for Arm nodes, add `linux/arm64` to `platforms` in the workflow.
+Only `main` and `v*` tags publish. Pull requests, and manual runs on other branches, build the image without publishing it, so the registry only holds tested builds of `main` and of releases, all from the Dockerfile's production stage. Each image comes with a provenance attestation, which GHCR lists as `unknown/unknown`: it's build metadata, not a second image.
+
+The workflow only uses the built-in `GITHUB_TOKEN`, so there are no secrets to add. A public package pulls without credentials; if yours is private (you can change that in its settings), give the cluster an image pull secret made from a token with `read:packages`. Images are built for `linux/amd64`; for Arm nodes, add `linux/arm64` to `platforms` in the workflow. On a self-hosted runner, both jobs need Docker: the tests start Postgres as a service container, and the image is built with Buildx.
 
 ### Kubernetes
 
