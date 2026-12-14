@@ -204,9 +204,21 @@ make prod-up   # build, start Postgres, apply migrations, start the app on port 
 
 Put the app behind an HTTPS reverse proxy such as Caddy, nginx or Traefik. Push notifications, the service worker and installing the app all require HTTPS. Set `APP_URL` to the public address, which sign-in checks requests against. The proxy must also pass the original `Host` header (or `X-Forwarded-Host`), because Next.js rejects form submissions whose origin doesn't match it.
 
+### Images from GitHub Actions
+
+`.github/workflows/ci.yml` runs on every push to `main`, every `v*` tag and every pull request. It runs lint, the type check, the unit tests and the integration tests against Postgres 17. When those pass, it builds the production image and publishes it to the GitHub Container Registry as `ghcr.io/<owner>/<repo>`, in lowercase:
+
+| Tag | Points at |
+| --- | --- |
+| `latest`, `main` | The newest commit on `main` |
+| `sha-<short commit>` | One commit. Deploy these, so every rollout is a new image |
+| `1.4.2`, `1.4` | The release tagged `v1.4.2` |
+
+Pull requests build the image without publishing it. The workflow only uses the built-in `GITHUB_TOKEN`, so there are no secrets to add. GitHub creates the package as private on the first push: make it public in the package's settings, or give the cluster an image pull secret made from a token with `read:packages`. Images are built for `linux/amd64`; for Arm nodes, add `linux/arm64` to `platforms` in the workflow.
+
 ### Kubernetes
 
-The production image (`docker build --target runner .`) runs anywhere Kubernetes does, including GKE and clusters on Compute Engine VMs. It holds no configuration, so one image serves every environment. What a deployment needs:
+The production image (`docker build --target runner .`, or one from [GitHub Actions](#images-from-github-actions)) runs anywhere Kubernetes does, including GKE and clusters on Compute Engine VMs. It holds no configuration, so one image serves every environment. What a deployment needs:
 
 - **Configuration**: the variables from [Configuration](#configuration) as environment variables, with the secrets in a Secret. `DATABASE_URL` points at your Postgres, such as Cloud SQL. Leave `HOSTNAME` unset: the image already listens on `0.0.0.0:3000`.
 - **Migrations**: run `node scripts/migrate.mjs` from the same image, with the same variables, before each release starts. A Job or an init container both work. Runs that overlap wait for each other, and a run with nothing to apply exits right away.
@@ -220,7 +232,7 @@ The production image (`docker build --target runner .`) runs anywhere Kubernetes
 
 - **HTTPS**: an Ingress or Gateway with TLS for `APP_URL`, which must pass the original `Host` header. GKE Ingress, ingress-nginx and Gateway API controllers do.
 - **Security context**: the image runs as user 1000 and works with `runAsNonRoot: true`, `allowPrivilegeEscalation: false` and all capabilities dropped. With `readOnlyRootFilesystem: true`, mount `emptyDir` volumes at `/app/.next/cache` and `/tmp`.
-- **Rolling updates**: on SIGTERM the server finishes the requests it has and exits. A `preStop` sleep of about 5 seconds lets the Service stop routing to the pod first. Sessions, avatars and settings live in Postgres, so any number of replicas can run. Build with `--build-arg NEXT_DEPLOYMENT_ID=<commit SHA>`: during a rollout, browsers that loaded the previous release then reload instead of mixing old and new code.
+- **Rolling updates**: on SIGTERM the server finishes the requests it has and exits. A `preStop` sleep of about 5 seconds lets the Service stop routing to the pod first. Sessions, avatars and settings live in Postgres, so any number of replicas can run. Images from CI are built with `NEXT_DEPLOYMENT_ID` set to the commit (pass `--build-arg NEXT_DEPLOYMENT_ID=<commit SHA>` when building yourself). During a rollout, browsers that loaded the previous release then reload instead of mixing old and new code.
 - **Backups to your bucket**: set `BACKUP_GCS_BUCKET` (see [This server's bucket](#this-servers-bucket)) and give the pods' identity `roles/storage.objectUser` on it. With Workload Identity on GKE, grant it to the Kubernetes service account directly:
 
   ```bash
@@ -256,6 +268,7 @@ src/
     ├── backup/              exporter, restore and the GitHub, S3 and GCS (incl. the server's bucket) providers
     ├── crypto.ts            AES-256-GCM credential vault
     └── push.ts, alerts.ts   Web Push, Telegram and webhooks
+.github/workflows/ci.yml     tests, then builds the image and pushes it to GHCR
 drizzle/                     SQL migrations
 public/                      manifest.json, sw.js, icons
 scripts/                     cron loop, migrations for the production image, .env generator, admin password, icon generator
