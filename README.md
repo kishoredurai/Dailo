@@ -24,7 +24,20 @@ A daily work log for people who juggle several projects. Type what you did, see 
 - **Users**: the admin adds people by their Google email, changes their name or email, disables or deletes accounts and can close sign-ups. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
 - **Installable** as an app on phones and desktops (PWA).
 
-Built with Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, Motion, Drizzle ORM on PostgreSQL 17 and Better Auth.
+## Tech stack
+
+| Area | What Dailo uses |
+| --- | --- |
+| Framework | [Next.js 16](https://nextjs.org) (App Router, Turbopack, Cache Components, Server Actions, standalone output), React 19 and TypeScript 5 |
+| UI | [Tailwind CSS 4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Radix UI](https://www.radix-ui.com), [Lucide](https://lucide.dev) icons, [Motion](https://motion.dev) animations, [Sonner](https://sonner.emilkowal.ski) toasts, [cmdk](https://cmdk.paco.me) for quick entry and the time zone picker, [Vaul](https://vaul.emilkowal.ski) drawers on phones, [React DayPicker](https://daypicker.dev) and the Geist font |
+| Entry editor | [Tiptap 3](https://tiptap.dev) with its Markdown extension for writing entries, and [marked](https://marked.js.org) for showing them |
+| Data | [PostgreSQL 17](https://www.postgresql.org), [Drizzle ORM](https://orm.drizzle.team) and Drizzle Kit for the schema and migrations, the [postgres.js](https://github.com/porsager/postgres) driver, and [Zod 4](https://zod.dev) for validation |
+| Sign-in | [Better Auth](https://www.better-auth.com): Google and GitHub sign-in, the admin's password, sessions stored in Postgres, and the admin tools |
+| Reminders | Web Push with [web-push](https://github.com/web-push-libs/web-push) (VAPID) and a service worker, the Telegram Bot API, and Slack, Discord or any webhook |
+| Backups | [Octokit](https://github.com/octokit/rest.js) for GitHub, the AWS SDK's S3 client for S3, R2 and MinIO, and Google's [Cloud Storage client](https://github.com/googleapis/nodejs-storage). Saved credentials are encrypted with AES-256-GCM from Node's `crypto` |
+| Testing | [Vitest 5](https://vitest.dev) for unit tests and for integration tests against a real Postgres, ESLint 10 with Next.js's rules, and TypeScript's type check |
+| Running and deploying | Docker and Docker Compose on Node.js 24, a Makefile, GitHub Actions publishing images to GHCR, Kubernetes, or Vercel with Vercel Cron |
+| Installable app | A web app manifest, a hand-written service worker, and icons generated with [sharp](https://sharp.pixelplumbing.com) |
 
 ## Quick start
 
