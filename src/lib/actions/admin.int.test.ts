@@ -18,7 +18,7 @@ import { addPasswordLogin, passwordMatches, signInWithSession } from "@/test/aut
 import * as factories from "@/test/factories";
 
 const NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
-const YOURSELF = { ok: false, error: "Manage your own account in Settings." };
+const YOURSELF = { ok: false, error: "Change your own account on your Profile page." };
 const DONE = { ok: true, data: null };
 
 async function signInAsAdmin() {

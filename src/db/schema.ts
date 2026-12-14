@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -13,6 +14,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const workCategoryEnum = pgEnum("work_category", ["PROJECT", "GENERAL"]);
 export const backupProviderEnum = pgEnum("backup_provider", ["NONE", "GITHUB", "S3", "GCS"]);
@@ -51,6 +54,17 @@ export const users = pgTable("users", {
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(),
+});
+
+// Photos uploaded on the Profile page, served by /api/avatars/:userId, which users.image then points to.
+// Kept out of users so Better Auth's session lookups never load the bytes.
+export const userAvatars = pgTable("user_avatars", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  data: bytea("data").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 // Better Auth tables. Passwords live in accounts.password (provider "credential").

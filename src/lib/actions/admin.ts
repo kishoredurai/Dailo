@@ -12,7 +12,7 @@ import { getAuth } from "@/lib/auth";
 import { newPasswordSchema } from "@/lib/passwords";
 import { ROLES, type Role } from "@/lib/roles";
 
-const YOURSELF = "Manage your own account in Settings.";
+const YOURSELF = "Change your own account on your Profile page.";
 const EMAIL_TAKEN = "Someone already signs in with this email.";
 
 export type NewAccountInput = { name: string; email: string; password: string; admin: boolean };

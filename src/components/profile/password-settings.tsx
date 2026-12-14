@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
@@ -25,17 +25,11 @@ const orList = new Intl.ListFormat("en", { type: "disjunction" });
 type PasswordSettingsProps = { email: string; hasPassword: boolean; providers: SocialProvider[] };
 
 export function PasswordSettings({ email, hasPassword, providers }: PasswordSettingsProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
   const linked = providers.length > 0 ? orList.format(providers.map((provider) => SOCIAL_PROVIDER_LABELS[provider])) : null;
   const address = <span className="font-medium text-foreground">{email}</span>;
 
-  useEffect(() => {
-    // The card streams in after Next.js has handled the URL hash, so links to #password scroll here themselves.
-    if (window.location.hash === "#password") cardRef.current?.scrollIntoView({ block: "start" });
-  }, []);
-
   return (
-    <Card ref={cardRef} id="password" className="scroll-mt-20">
+    <Card>
       <CardHeader>
         <CardTitle>Password</CardTitle>
         <CardDescription>

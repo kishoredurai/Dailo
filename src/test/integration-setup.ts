@@ -16,7 +16,11 @@ const { db } = await import("@/db");
 // The real module reads Better Auth cookies from the request; tests pick the user directly.
 vi.mock("@/lib/session", async () => {
   const { currentTestUser, testSession } = await import("@/test/session");
-  return { requireUser: async () => currentTestUser(), getSession: async () => testSession() };
+  return {
+    requireUser: async () => currentTestUser(),
+    getCurrentUser: async () => testSession()?.user ?? null,
+    getSession: async () => testSession(),
+  };
 });
 
 // Code that hands the request's headers to auth.api gets a real session cookie from signInWithSession().
@@ -46,7 +50,7 @@ beforeEach(async () => {
   signInAs(null);
   vi.clearAllMocks();
   await db.execute(
-    sql`truncate table users, sessions, accounts, verifications, projects, work_logs, push_subscriptions, app_settings cascade`,
+    sql`truncate table users, user_avatars, sessions, accounts, verifications, projects, work_logs, push_subscriptions, app_settings cascade`,
   );
 });
 

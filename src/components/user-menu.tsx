@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRoundIcon, LogOutIcon, UsersIcon } from "lucide-react";
+import { LogOutIcon, UserRoundIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,9 +37,9 @@ export function UserMenu({ user }: UserMenuProps) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/settings#password">
-            <KeyRoundIcon />
-            Password
+          <Link href="/profile">
+            <UserRoundIcon />
+            Profile
           </Link>
         </DropdownMenuItem>
         {user.isAdmin && (

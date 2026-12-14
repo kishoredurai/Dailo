@@ -8,7 +8,6 @@ import { users } from "@/db/schema";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
 import { AlertError, isTelegramConfigured, sendTelegram, sendWebhook } from "@/lib/alerts";
 import { encryptJson } from "@/lib/crypto";
-import { canonicalTimeZone } from "@/lib/dates";
 import { readAlertConfig } from "@/lib/queries/settings";
 import {
   ALERT_CHANNELS,
@@ -28,11 +27,8 @@ export async function updateReminderSettings(input: ReminderSettingsInput): Prom
   const parsed = reminderSettingsSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? INVALID, z.flattenError(parsed.error).fieldErrors);
 
-  const { reminderEnabled, reminderTime, timezone } = parsed.data;
-  await db
-    .update(users)
-    .set({ reminderEnabled, reminderTime, timezone: canonicalTimeZone(timezone) ?? timezone })
-    .where(eq(users.id, user.id));
+  const { reminderEnabled, reminderTime } = parsed.data;
+  await db.update(users).set({ reminderEnabled, reminderTime }).where(eq(users.id, user.id));
   refresh();
   return ok();
 }

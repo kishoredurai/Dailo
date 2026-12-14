@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { isValidTimeZone } from "@/lib/dates";
 
 export const REMINDER_TITLE = "📝 Daily Check-in";
 export const REMINDER_BODY = "You haven't logged today's project or general work yet. Tap to add in 10 seconds.";
@@ -13,7 +12,6 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const reminderSettingsSchema = z.object({
   reminderEnabled: z.boolean(),
   reminderTime: z.string().regex(TIME_RE, "Pick a time like 20:30"),
-  timezone: z.string().refine(isValidTimeZone, "Pick a time zone from the list"),
 });
 export type ReminderSettingsInput = z.input<typeof reminderSettingsSchema>;
 

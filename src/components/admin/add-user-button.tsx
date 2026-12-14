@@ -32,7 +32,7 @@ export function AddUserButton() {
         open={open}
         onOpenChange={setOpen}
         title="Add user"
-        description="Share the email and password with them. They can sign in right away and change the password in Settings."
+        description="Share the email and password with them. They can sign in right away and change the password on their Profile page."
       >
         <AddUserForm onAdded={() => setOpen(false)} />
       </ResponsiveDialog>

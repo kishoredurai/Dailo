@@ -27,26 +27,24 @@ beforeEach(() => {
 });
 
 describe("updateReminderSettings", () => {
-  it("saves the schedule and stores time zone aliases under their current name", async () => {
-    const user = await factories.createUser();
+  it("saves the schedule and leaves the time zone, which lives on the Profile page, alone", async () => {
+    const user = await factories.createUser({ timezone: "Europe/Berlin" });
     signInAs(user);
 
-    const result = await updateReminderSettings({ reminderEnabled: false, reminderTime: "18:45", timezone: "Asia/Calcutta" });
+    const result = await updateReminderSettings({ reminderEnabled: false, reminderTime: "18:45" });
 
     expect(result.ok).toBe(true);
-    expect(await userRow(user.id)).toMatchObject({ reminderEnabled: false, reminderTime: "18:45", timezone: "Asia/Kolkata" });
+    expect(await userRow(user.id)).toMatchObject({ reminderEnabled: false, reminderTime: "18:45", timezone: "Europe/Berlin" });
   });
 
-  it("rejects malformed times and unknown zones without saving", async () => {
+  it("rejects malformed times without saving", async () => {
     const user = await factories.createUser();
     signInAs(user);
 
-    const badTime = await updateReminderSettings({ reminderEnabled: true, reminderTime: "25:00", timezone: "UTC" });
-    const badZone = await updateReminderSettings({ reminderEnabled: true, reminderTime: "09:00", timezone: "Mars/Base" });
+    const badTime = await updateReminderSettings({ reminderEnabled: false, reminderTime: "25:00" });
 
     expect(badTime).toMatchObject({ ok: false, fieldErrors: { reminderTime: [expect.any(String)] } });
-    expect(badZone).toMatchObject({ ok: false, fieldErrors: { timezone: [expect.any(String)] } });
-    expect(await userRow(user.id)).toMatchObject({ reminderEnabled: true, reminderTime: "20:30", timezone: "Asia/Kolkata" });
+    expect(await userRow(user.id)).toMatchObject({ reminderEnabled: true, reminderTime: "20:30" });
   });
 
   it("only changes the signed-in user", async () => {
@@ -54,9 +52,9 @@ describe("updateReminderSettings", () => {
     const bob = await factories.createUser();
     signInAs(alice);
 
-    await updateReminderSettings({ reminderEnabled: true, reminderTime: "07:00", timezone: "Europe/Berlin" });
+    await updateReminderSettings({ reminderEnabled: true, reminderTime: "07:00" });
 
-    expect(await userRow(bob.id)).toMatchObject({ reminderTime: "20:30", timezone: "Asia/Kolkata" });
+    expect(await userRow(bob.id)).toMatchObject({ reminderTime: "20:30" });
   });
 });
 

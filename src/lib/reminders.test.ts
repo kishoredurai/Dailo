@@ -10,19 +10,14 @@ import {
 } from "@/lib/reminders";
 
 describe("reminderSettingsSchema", () => {
-  it("accepts 24h times and known time zones", () => {
-    expect(
-      reminderSettingsSchema.safeParse({ reminderEnabled: true, reminderTime: "08:05", timezone: "America/New_York" }).success,
-    ).toBe(true);
+  it("accepts 24h times", () => {
+    expect(reminderSettingsSchema.safeParse({ reminderEnabled: true, reminderTime: "08:05" }).success).toBe(true);
   });
 
-  it("rejects malformed times and unknown zones", () => {
+  it("rejects malformed times", () => {
     for (const reminderTime of ["8:30", "24:00", "20:60", "20:30:00", ""]) {
-      expect(reminderSettingsSchema.safeParse({ reminderEnabled: true, reminderTime, timezone: "UTC" }).success).toBe(false);
+      expect(reminderSettingsSchema.safeParse({ reminderEnabled: true, reminderTime }).success).toBe(false);
     }
-    expect(
-      reminderSettingsSchema.safeParse({ reminderEnabled: true, reminderTime: "20:30", timezone: "Mars/Olympus" }).success,
-    ).toBe(false);
   });
 });
 

@@ -2,9 +2,9 @@
 
 import { AlertTriangleIcon, CheckIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { TimezonePicker } from "@/components/settings/timezone-picker";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -15,11 +15,12 @@ import { formatTimestamp } from "@/lib/dates";
 import type { ReminderSettingsInput } from "@/lib/reminders";
 
 type ReminderSettingsProps = ReminderSettingsInput & {
+  timezone: string;
   lastReminderSentAt: string | null;
   hasChannels: boolean;
 };
 
-export function ReminderSettings({ lastReminderSentAt, hasChannels, ...initial }: ReminderSettingsProps) {
+export function ReminderSettings({ timezone, lastReminderSentAt, hasChannels, ...initial }: ReminderSettingsProps) {
   const id = useId();
   const [values, setValues] = useState(initial);
   const [status, setStatus] = useState<"idle" | "saved">("idle");
@@ -77,25 +78,25 @@ export function ReminderSettings({ lastReminderSentAt, hasChannels, ...initial }
               onCheckedChange={(reminderEnabled) => update({ reminderEnabled })}
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
-            <Field>
-              <FieldLabel htmlFor={`${id}-time`}>At</FieldLabel>
-              <Input
-                id={`${id}-time`}
-                type="time"
-                required
-                value={values.reminderTime}
-                disabled={!values.reminderEnabled}
-                onChange={(event) => event.target.value && update({ reminderTime: event.target.value }, { debounce: true })}
-                className="w-32"
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-timezone`}>Time zone</FieldLabel>
-              <TimezonePicker id={`${id}-timezone`} value={values.timezone} onChange={(timezone) => update({ timezone })} />
-              <FieldDescription>Also decides when your day starts in Today and Reports.</FieldDescription>
-            </Field>
-          </div>
+          <Field>
+            <FieldLabel htmlFor={`${id}-time`}>At</FieldLabel>
+            <Input
+              id={`${id}-time`}
+              type="time"
+              required
+              value={values.reminderTime}
+              disabled={!values.reminderEnabled}
+              onChange={(event) => event.target.value && update({ reminderTime: event.target.value }, { debounce: true })}
+              className="max-w-32"
+            />
+            <FieldDescription>
+              In your time zone, {timezone.replaceAll("_", " ")}.{" "}
+              <Link href="/profile" className="underline underline-offset-4 hover:text-foreground">
+                Change it on your Profile
+              </Link>
+              .
+            </FieldDescription>
+          </Field>
         </FieldGroup>
       </CardContent>
       <CardFooter className="min-h-12 justify-between gap-3 text-xs text-muted-foreground">
@@ -106,7 +107,7 @@ export function ReminderSettings({ lastReminderSentAt, hasChannels, ...initial }
           </span>
         ) : (
           <span>
-            {lastReminderSentAt ? `Last reminder: ${formatTimestamp(lastReminderSentAt, values.timezone)}` : "No reminders sent yet."}
+            {lastReminderSentAt ? `Last reminder: ${formatTimestamp(lastReminderSentAt, timezone)}` : "No reminders sent yet."}
           </span>
         )}
         <AnimatePresence mode="wait" initial={false}>

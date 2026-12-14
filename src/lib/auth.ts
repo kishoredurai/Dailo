@@ -54,6 +54,10 @@ function createAuth() {
         },
       }),
     },
+    account: {
+      // People connect GitHub or Google from their Profile while signed in, whatever email those accounts use.
+      accountLinking: { allowDifferentEmails: true },
+    },
     user: {
       additionalFields: {
         timezone: {

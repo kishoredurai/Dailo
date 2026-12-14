@@ -4,12 +4,12 @@ import {
   EllipsisIcon,
   KeyRoundIcon,
   LogOutIcon,
-  SettingsIcon,
   ShieldCheckIcon,
   ShieldIcon,
   ShieldOffIcon,
   Trash2Icon,
   UserCheckIcon,
+  UserRoundPenIcon,
   UserXIcon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -259,8 +259,8 @@ function AccountRow({ account, isYou, today, timezone, ...actions }: AccountRowP
         <div className="col-start-2 row-start-1 sm:col-start-3">
           {isYou ? (
             <Button variant="ghost" size="icon-sm" asChild>
-              <Link href="/settings" aria-label="Manage your account in Settings">
-                <SettingsIcon />
+              <Link href="/profile" aria-label="Edit your profile">
+                <UserRoundPenIcon />
               </Link>
             </Button>
           ) : (
@@ -342,7 +342,7 @@ function ResetPasswordDialog({ open, onOpenChange, account }: ResetPasswordDialo
       description={
         account &&
         (hasPassword
-          ? `Choose a new password for ${account.name} and share it with them. They can change it in Settings.`
+          ? `Choose a new password for ${account.name} and share it with them. They can change it on their Profile page.`
           : `Give ${account.name} a password so they can also sign in with ${account.email}. Share it with them.`)
       }
     >

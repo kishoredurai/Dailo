@@ -50,6 +50,13 @@
       "when": 1797218414415,
       "tag": "0006_admin_roles_and_signups",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797231901869,
+      "tag": "0007_user_avatars",
+      "breakpoints": true
     }
   ]
 }

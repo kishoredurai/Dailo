@@ -1,5 +1,7 @@
 export type SocialProvider = "github" | "google";
 
+export const SOCIAL_PROVIDERS: SocialProvider[] = ["github", "google"];
+
 export const SOCIAL_PROVIDER_LABELS: Record<SocialProvider, string> = { github: "GitHub", google: "Google" };
 
 export const isSocialProvider = (id: string): id is SocialProvider => Object.hasOwn(SOCIAL_PROVIDER_LABELS, id);
