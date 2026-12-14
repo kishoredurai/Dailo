@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useId, ViewTransition } from "react";
+import { type CSSProperties, useId, ViewTransition } from "react";
 import {
   FOLD,
   FRAME_PATH,
@@ -150,13 +150,52 @@ export function LogoMark({ className, intro = false, ambient = false, hoverGlint
   );
 }
 
+const WORDMARK = "Dailo";
+
+type WordmarkProps = {
+  className?: string;
+  /** Raises the letters in as the mark's wave sweeps toward them. Pair with an `intro` mark. */
+  intro?: boolean;
+  /** Runs a shine across the letters each time the mark's glint leaves the check. Pair with an `ambient` mark. */
+  ambient?: boolean;
+  /** Runs the shine once, after the mark's glint, when an ancestor with `group/logo` is hovered. */
+  hoverShine?: boolean;
+};
+
+/** The name in the logo's colors. Screen readers get the plain word. */
+export function Wordmark({ className, intro = false, ambient = false, hoverShine = false }: WordmarkProps) {
+  const letters = Array.from(WORDMARK);
+  return (
+    <span className={cn("font-semibold tracking-tight", className)}>
+      <span className="sr-only">{WORDMARK}</span>
+      <span aria-hidden style={{ "--letters": letters.length } as CSSProperties}>
+        {letters.map((letter, i) => (
+          <span
+            key={i}
+            data-letter={letter}
+            style={{ "--letter": i } as CSSProperties}
+            className={cn(
+              "wordmark-letter",
+              intro && "motion-safe:animate-wordmark-in",
+              ambient && "motion-safe:animate-wordmark-shine",
+              hoverShine && "motion-safe:group-hover/logo:animate-wordmark-shine-once",
+            )}
+          >
+            {letter}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 export function Logo({ href = "/", className }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={cn("group/logo flex items-center gap-2 font-semibold tracking-tight", className)}>
+    <Link href={href} className={cn("group/logo flex items-center gap-2", className)}>
       <ViewTransition name={LOGO_TRANSITION_NAME} share="logo-morph" default="none">
         <LogoMark hoverGlint />
       </ViewTransition>
-      <span className="text-base">Dailo</span>
+      <Wordmark className="text-base" hoverShine />
     </Link>
   );
 }

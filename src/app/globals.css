@@ -79,6 +79,52 @@
   }
 }
 
+/*
+ * A wordmark letter paints its own slice of the logo's gradient, so letters can move on their own.
+ * It reads --letter (its index) and --letters (the count), and its ::after repeats the letter to
+ * carry the shine.
+ */
+@utility wordmark-letter {
+  position: relative;
+  display: inline-block;
+  background-image: linear-gradient(90deg, var(--wordmark-from), var(--wordmark-via), var(--wordmark-to));
+  background-size: calc(var(--letters) * 100%) 100%;
+  background-position: calc(var(--letter) / (var(--letters) - 1) * 100%) 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+
+  &::after {
+    content: attr(data-letter);
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, var(--wordmark-shine) 50%, transparent 80%) -2em 0 / 2em
+      100% no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Letters rise in from where the wave comes from, starting as the logo's D finishes drawing. */
+@utility animate-wordmark-in {
+  animation: wordmark-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) calc(0.75s + var(--letter, 0) * 70ms) both;
+}
+
+/* On the logo glint's 4.5s cycle, lighting the D as the glint fades at the check. Animates the letter's ::after. */
+@utility animate-wordmark-shine {
+  &::after {
+    animation: wordmark-shine 4.5s ease-in-out calc(2.5s + var(--letter, 0) * 60ms) infinite both;
+  }
+}
+
+/* Follows the logo's hover glint out of the check. Animates the letter's ::after. */
+@utility animate-wordmark-shine-once {
+  &::after {
+    animation: wordmark-shine-once 0.55s ease-out calc(0.55s + var(--letter, 0) * 50ms) both;
+  }
+}
+
 /* Staggers direct children, for sections that stream in together. */
 @utility stagger-enter {
   @media (prefers-reduced-motion: no-preference) {
@@ -169,6 +215,34 @@
   100% {
     stroke-dashoffset: -1.05;
     opacity: 0;
+  }
+}
+
+@keyframes wordmark-in {
+  from {
+    opacity: 0;
+    transform: translate(-0.3em, 0.35em);
+    filter: blur(4px);
+  }
+}
+
+/* The band of light starts left of the letter and ends right of it, then rests. */
+@keyframes wordmark-shine {
+  0% {
+    background-position: -2em 0;
+  }
+  12%,
+  100% {
+    background-position: calc(100% + 2em) 0;
+  }
+}
+
+@keyframes wordmark-shine-once {
+  from {
+    background-position: -2em 0;
+  }
+  to {
+    background-position: calc(100% + 2em) 0;
   }
 }
 
@@ -265,6 +339,11 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* The logo's blue, cyan and teal, deepened to read on white. A white shine would wash them out. */
+  --wordmark-from: #2241ad;
+  --wordmark-via: #1a73c9;
+  --wordmark-to: #0f8486;
+  --wordmark-shine: #3cc8e0;
 }
 
 .dark {
@@ -299,6 +378,10 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --wordmark-from: #6a93f6;
+  --wordmark-via: #38bfe0;
+  --wordmark-to: #2fc2ad;
+  --wordmark-shine: #b5f0fa;
 }
 
 @layer base {

@@ -2,8 +2,7 @@
 
 import { useSelectedLayoutSegment } from "next/navigation";
 import { ViewTransition } from "react";
-import { LOGO_TRANSITION_NAME, LogoMark } from "@/components/logo";
-import { SplitText } from "@/components/motion/split-text";
+import { LOGO_TRANSITION_NAME, LogoMark, Wordmark } from "@/components/logo";
 
 export function AuthBrand() {
   const segment = useSelectedLayoutSegment();
@@ -15,7 +14,7 @@ export function AuthBrand() {
       <ViewTransition name={LOGO_TRANSITION_NAME} share="logo-morph" default="none">
         <LogoMark className="size-11" intro ambient />
       </ViewTransition>
-      <SplitText text="Dailo" by="letter" delay={0.35} className="text-2xl font-semibold tracking-tight" />
+      <Wordmark className="text-2xl" intro ambient />
     </div>
   );
 }
