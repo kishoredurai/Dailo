@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, ClockIcon, InboxIcon, MinusIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, ClockIcon, InboxIcon, MinusIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { lazy, startTransition, Suspense, use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { getDayEntries, logWork, undoLogWork, updateWorkLog } from "@/lib/actions/work-logs";
-import { relativeDayLabel, todayKey } from "@/lib/dates";
+import { daysBetween, formatDateKey, relativeDayLabel, todayKey } from "@/lib/dates";
 import { formatDuration, formatHours, MAX_DURATION_MINUTES } from "@/lib/duration";
 import { appendContent, ENTRY_CONTENT_MAX, normalizeContent } from "@/lib/entry-content";
 import { randomId } from "@/lib/ids";
@@ -91,9 +91,15 @@ export function QuickEntryModal() {
 
 function FormSkeleton() {
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-6 w-2/3" />
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-2 border-b px-4 pt-3.5 pb-3">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-3 w-40" />
+      </div>
+      <div className="flex flex-col gap-3 p-4">
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-6 w-2/3" />
+      </div>
     </div>
   );
 }
@@ -314,6 +320,34 @@ function EntryComposer({
         submit(false);
       }}
     >
+      <header className="flex items-center gap-3 border-b px-4 pt-3.5 pb-3">
+        <div className="min-w-0 flex-1">
+          {/* The dialog's title already says this to screen readers. */}
+          <p aria-hidden className="leading-tight font-semibold">
+            {editing ? "Edit entry" : slotEntry ? "Add to entry" : "Log work"}
+          </p>
+          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            {project ? (
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: project.colorHex }} />
+            ) : (
+              <InboxIcon className="size-3 shrink-0" />
+            )}
+            <span className="truncate">{projectName}</span>
+            <span aria-hidden>·</span>
+            <span className="shrink-0">
+              {Math.abs(daysBetween(today, date)) <= 1
+                ? `${dayLabel}, ${formatDateKey(date, { month: "short", day: "numeric" })}`
+                : dayLabel}
+            </span>
+          </p>
+        </div>
+        {isDesktop && (
+          <Button type="button" variant="ghost" size="icon-sm" className="-mr-1.5 text-muted-foreground" onClick={onClose} aria-label="Close">
+            <XIcon />
+          </Button>
+        )}
+      </header>
+
       <AnimatePresence initial={false}>
         {!editing && slotEntry && (
           <motion.div
@@ -322,16 +356,14 @@ function EntryComposer({
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden rounded-t-xl border-b bg-muted/40"
+            className="overflow-hidden border-b bg-muted/40"
           >
             <div className="px-4 pt-3 pb-2.5">
               <div className="flex items-center gap-2 text-xs">
-                <span className="truncate font-medium">
-                  Adding to {projectName} · {dayLabel}
-                </span>
+                <span className="truncate font-medium">Already logged</span>
                 {slotEntry.durationMinutes > 0 && (
                   <span className="shrink-0 text-muted-foreground tabular-nums">
-                    {formatDuration(slotEntry.durationMinutes)} logged
+                    {formatDuration(slotEntry.durationMinutes)}
                   </span>
                 )}
                 <Button type="button" variant="ghost" size="xs" className="-my-1 ml-auto shrink-0" onClick={editWholeEntry}>
