@@ -7,7 +7,7 @@ A daily work log for people who juggle several projects. Type what you did, see 
   - Time is in hours: `5` is five hours and `0.5` half an hour, and it's shown that way everywhere (`5.5h`). The Hours box is always visible; a new entry on a project starts at 8 hours, and general work or an addition to an entry starts at 0.
   - `@project` picks a project by name; a unique prefix like `@client` is enough.
   - `#hours` adds time from the text: `#5`, `#0.5`, `#1.5h`, or `#45m`, `#1h30m`, `#1:30`. Numbers over 24 stay in the text, so `#123` is left alone.
-  - `#blocker` or `#note` anywhere in a line highlights that line. The toolbar has buttons for both, plus lists, bold and italic; typing `- ` or `1. ` starts a list.
+  - `#blocker` or `#note` anywhere in a line marks that line. While typing it's highlighted; once saved, the entry shows its text first, then its blockers under a **Blockers** heading and its notes under a **Notes** heading (exports use the same layout). The toolbar has buttons for both, plus lists, bold and italic; typing `- ` or `1. ` starts a list.
   - Logging to a project that already has an entry that day adds to that entry.
 - **Reports**, with a Week / Month switch:
   - **Week**: a project-by-day matrix with totals, copied or downloaded as Markdown with the week's blockers and notes listed first. Click any logged time, a project's total or a day's total to read the entries behind it and jump to the day or edit them.

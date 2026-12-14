@@ -18,12 +18,22 @@ describe("EntryContent", () => {
     );
   });
 
-  it("highlights lines marked #blocker or #note and labels the tags", () => {
-    const html = render("- #blocker waiting on keys\n- fine\n\nDeploy done #note check logs");
+  it("lists blockers, then notes, under their own headings after the text", () => {
+    const html = render("- #blocker waiting on **keys**\n- fine\n\nDeploy done #note check logs");
+    const text = html.indexOf("<ul><li><p>fine</p></li></ul>");
+    const blockers = html.indexOf('<section class="entry-section entry-section-blocker">');
+    const notes = html.indexOf('<section class="entry-section entry-section-note">');
 
-    expect(html).toContain('<li><p class="entry-line-blocker"><span class="entry-tag entry-tag-blocker">#blocker</span> waiting on keys</p></li>');
-    expect(html).toContain("<li><p>fine</p></li>");
-    expect(html).toContain('<p class="entry-line-note">Deploy done <span class="entry-tag entry-tag-note">#note</span> check logs</p>');
+    expect(text).toBeGreaterThan(-1);
+    expect(blockers).toBeGreaterThan(text);
+    expect(notes).toBeGreaterThan(blockers);
+    expect(html).toContain("Blockers</h3><ul><li>waiting on <strong>keys</strong></li></ul>");
+    expect(html).toContain("Notes</h3><ul><li>Deploy done check logs</li></ul>");
+    expect(html).not.toMatch(/#blocker|#note/);
+  });
+
+  it("leaves out sections with nothing in them", () => {
+    expect(render("Quiet day")).toBe('<div class="entry-prose"><p>Quiet day</p></div>');
   });
 
   it("shows HTML as text instead of rendering it", () => {

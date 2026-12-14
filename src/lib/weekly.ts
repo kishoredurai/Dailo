@@ -1,6 +1,6 @@
 import { formatDateKey, formatWeekRange, monthWeekLabel, weekDays } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
-import { taggedLines } from "@/lib/entry-content";
+import { sectionedMarkdown, taggedLines } from "@/lib/entry-content";
 import type { DayLog, DayLogProject } from "@/lib/work-logs";
 
 /** Time on one project (or general work) on one day, as the SQL rollup returns it. */
@@ -132,7 +132,7 @@ export function weeklyMarkdown(matrix: WeeklyMatrix, entries: readonly DayLog[])
     lines.push(`## ${row.project?.name ?? "General"} (${formatDuration(row.totalMinutes)})`, "");
     for (const entry of rowEntries) {
       const time = entry.durationMinutes ? ` · ${formatDuration(entry.durationMinutes)}` : "";
-      lines.push(`### ${dayLabel(entry.workDate)}${time}`, "", entry.content, "");
+      lines.push(`### ${dayLabel(entry.workDate)}${time}`, "", sectionedMarkdown(entry.content), "");
     }
   }
 

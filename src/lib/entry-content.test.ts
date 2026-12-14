@@ -3,12 +3,14 @@ import {
   appendContent,
   countTags,
   decodeEntities,
+  entrySections,
   findEntryTokens,
   leadingTag,
   legacyContent,
   lineTag,
   normalizeContent,
   retagLine,
+  sectionedMarkdown,
   splitTags,
   taggedLines,
   tokenRemovalRange,
@@ -96,6 +98,49 @@ describe("tags", () => {
     const content = "- #blocker waiting on **API keys**\n1. done #note logs are noisy\n- fine";
     expect(taggedLines(content, "blocker")).toEqual(["waiting on **API keys**"]);
     expect(taggedLines(content, "note")).toEqual(["done logs are noisy"]);
+  });
+});
+
+describe("entrySections", () => {
+  it("moves blockers and notes out of the text, keeping the rest in order", () => {
+    const content = [
+      "Fixed the export",
+      "#blocker waiting on a test account",
+      "Customer: ACME",
+      "",
+      "#note reboot the runners weekly",
+      "",
+      "- Upgraded CI",
+      "- #blocker no access to staging",
+      "- Wrote docs",
+    ].join("\n");
+
+    expect(entrySections(content)).toEqual({
+      body: "Fixed the export\nCustomer: ACME\n\n- Upgraded CI\n- Wrote docs",
+      blocker: ["waiting on a test account", "no access to staging"],
+      note: ["reboot the runners weekly"],
+    });
+  });
+
+  it("strips quote and heading markers and drops tags with nothing after them", () => {
+    expect(entrySections("> #note from the call\n## #blocker vendor\n#blocker")).toEqual({
+      body: "",
+      blocker: ["vendor"],
+      note: ["from the call"],
+    });
+  });
+
+  it("leaves code blocks alone", () => {
+    const content = "```\n#note not a note\n```";
+    expect(entrySections(content)).toEqual({ body: content, blocker: [], note: [] });
+  });
+
+  it("writes the same layout as Markdown", () => {
+    expect(sectionedMarkdown("Shipped it\n#note tell QA\n#blocker no keys\n#note and docs")).toBe(
+      "Shipped it\n\n**Blockers**\n\n- no keys\n\n**Notes**\n\n- tell QA\n- and docs",
+    );
+    expect(sectionedMarkdown("#blocker only this")).toBe("**Blockers**\n\n- only this");
+    expect(sectionedMarkdown("Plain")).toBe("Plain");
   });
 });
 

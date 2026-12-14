@@ -1,35 +1,42 @@
 import { getDefaults, Lexer, type Token, type Tokens } from "marked";
+import { OctagonAlertIcon, StickyNoteIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { decodeEntities, lineTag, splitTags } from "@/lib/entry-content";
+import { decodeEntities, entrySections } from "@/lib/entry-content";
 import { cn } from "@/lib/utils";
 
 const LEXER_OPTIONS = { ...getDefaults(), gfm: true, breaks: true };
 const SAFE_HREF_RE = /^(?:https?:|mailto:)/i;
 
-/** An entry's Markdown as React elements; raw HTML in the text is shown as text, never rendered. */
+const SECTIONS = [
+  { tag: "blocker", title: "Blockers", icon: OctagonAlertIcon },
+  { tag: "note", title: "Notes", icon: StickyNoteIcon },
+] as const;
+
+/**
+ * An entry's Markdown as React elements: its text, then its #blocker and #note lines
+ * under their own headings. Raw HTML in the text is shown as text, never rendered.
+ */
 export function EntryContent({ content, className }: { content: string; className?: string }) {
-  return <div className={cn("entry-prose", className)}>{renderBlocks(Lexer.lex(content, LEXER_OPTIONS), "b")}</div>;
-}
-
-function Tagged({ text }: { text: string }) {
-  return splitTags(decodeEntities(text)).map((segment, index) =>
-    segment.tag ? (
-      <span key={index} className={cn("entry-tag", `entry-tag-${segment.tag}`)}>
-        {segment.text}
-      </span>
-    ) : (
-      segment.text
-    ),
-  );
-}
-
-/** A paragraph, highlighted when it carries #blocker or #note. */
-function Line({ text, tokens, className }: { text: string; tokens: Token[] | undefined; className?: string }) {
-  const tag = lineTag(text);
+  const sections = entrySections(content);
   return (
-    <p className={cn(tag && `entry-line-${tag}`, className) || undefined}>
-      {tokens ? renderInline(tokens, "i") : <Tagged text={text} />}
-    </p>
+    <div className={cn("entry-prose", className)}>
+      {renderBlocks(Lexer.lex(sections.body, LEXER_OPTIONS), "b")}
+      {SECTIONS.map(({ tag, title, icon: Icon }) =>
+        sections[tag].length > 0 ? (
+          <section key={tag} className={`entry-section entry-section-${tag}`}>
+            <h3>
+              <Icon aria-hidden />
+              {title}
+            </h3>
+            <ul>
+              {sections[tag].map((line, index) => (
+                <li key={index}>{renderInline(Lexer.lexInline(line, LEXER_OPTIONS), `${tag}.${index}`)}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null,
+      )}
+    </div>
   );
 }
 
@@ -40,10 +47,16 @@ function renderBlocks(tokens: readonly Token[], key: string): ReactNode[] {
       case "space":
         return null;
       case "paragraph":
-      case "text":
-        return <Line key={k} text={token.text} tokens={(token as Tokens.Paragraph | Tokens.Text).tokens} />;
+      case "text": {
+        const inline = (token as Tokens.Paragraph | Tokens.Text).tokens;
+        return <p key={k}>{inline ? renderInline(inline, "i") : decodeEntities(token.text)}</p>;
+      }
       case "heading":
-        return <Line key={k} text={token.text} tokens={(token as Tokens.Heading).tokens} className="font-semibold" />;
+        return (
+          <p key={k} className="font-semibold">
+            {renderInline((token as Tokens.Heading).tokens, "i")}
+          </p>
+        );
       case "list": {
         const list = token as Tokens.List;
         const items = list.items.map((item, itemIndex) => <li key={itemIndex}>{renderBlocks(item.tokens, `${k}.${itemIndex}`)}</li>);
@@ -81,7 +94,7 @@ function renderInline(tokens: readonly Token[], key: string): ReactNode[] {
     switch (token.type) {
       case "text": {
         const text = token as Tokens.Text;
-        return text.tokens ? <Fragment key={k}>{renderInline(text.tokens, k)}</Fragment> : <Tagged key={k} text={text.text} />;
+        return <Fragment key={k}>{text.tokens ? renderInline(text.tokens, k) : decodeEntities(text.text)}</Fragment>;
       }
       case "escape":
         return <Fragment key={k}>{decodeEntities(token.text)}</Fragment>;

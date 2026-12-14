@@ -81,29 +81,56 @@ export function lineTag(text: string): EntryTag | null {
   return tag;
 }
 
-/** How many lines of an entry are marked with each tag. */
-export function countTags(content: string): Record<EntryTag, number> {
-  const counts: Record<EntryTag, number> = { blocker: 0, note: 0 };
+/** Quote, heading and list markers at the start of a line. */
+const LINE_PREFIX_RE = /^\s*(?:>\s*)*(?:#{1,6}\s+)?(?:(?:[-*+]|\d+[.)])\s+)?/;
+const FENCE_RE = /^\s*(?:```|~~~)/;
+
+export type EntrySections = { body: string } & Record<EntryTag, string[]>;
+
+/**
+ * An entry as it's shown: its text, then the lines marked #blocker and the lines
+ * marked #note, each without its markers or tags. Code blocks are left as they are.
+ */
+export function entrySections(content: string): EntrySections {
+  const sections: EntrySections = { body: "", blocker: [], note: [] };
+  const body: string[] = [];
+  let fenced = false;
   for (const line of content.split("\n")) {
-    const tag = lineTag(line);
-    if (tag) counts[tag]++;
-  }
-  return counts;
-}
-
-const LIST_MARKER_RE = /^\s*(?:[-*+]|\d+[.)])\s+/;
-
-/** The lines marked with `tag`, without their list marker or tags, for summaries. */
-export function taggedLines(content: string, tag: EntryTag): string[] {
-  return content.split("\n").flatMap((line) => {
-    if (lineTag(line) !== tag) return [];
+    if (FENCE_RE.test(line)) fenced = !fenced;
+    const tag = fenced ? null : lineTag(line);
+    if (!tag) {
+      body.push(line);
+      continue;
+    }
     const text = line
-      .replace(LIST_MARKER_RE, "")
+      .replace(LINE_PREFIX_RE, "")
       .replace(new RegExp(TAG_SOURCE, "giu"), "")
       .replace(/\s{2,}/g, " ")
       .trim();
-    return text ? [text] : [];
-  });
+    if (text) sections[tag].push(text);
+  }
+  sections.body = normalizeContent(body.join("\n")).replace(/\n{3,}/g, "\n\n");
+  return sections;
+}
+
+/** An entry as Markdown laid out the way it's shown: its text, then Blockers, then Notes. */
+export function sectionedMarkdown(content: string): string {
+  const { body, blocker, note } = entrySections(content);
+  const parts = body ? [body] : [];
+  if (blocker.length > 0) parts.push("**Blockers**", blocker.map((line) => `- ${line}`).join("\n"));
+  if (note.length > 0) parts.push("**Notes**", note.map((line) => `- ${line}`).join("\n"));
+  return parts.join("\n\n");
+}
+
+/** How many blockers and notes an entry has. */
+export function countTags(content: string): Record<EntryTag, number> {
+  const { blocker, note } = entrySections(content);
+  return { blocker: blocker.length, note: note.length };
+}
+
+/** The lines marked with `tag`, without their markers or tags, for summaries. */
+export function taggedLines(content: string, tag: EntryTag): string[] {
+  return entrySections(content)[tag];
 }
 
 export type EntryToken<P extends QuickEntryProject = QuickEntryProject> =

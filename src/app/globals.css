@@ -384,6 +384,37 @@
     @apply bg-amber-500/20 text-amber-700 dark:text-amber-300;
   }
 
+  /* An entry's #blocker and #note lines, gathered under their own heading below its text. */
+  .entry-section {
+    @apply rounded-lg px-3 py-2;
+
+    & h3 {
+      @apply flex items-center gap-1.5 text-xs font-semibold;
+    }
+    & h3 svg {
+      @apply size-3.5 shrink-0;
+    }
+    & ul {
+      @apply mt-1;
+    }
+  }
+  .entry-section-blocker {
+    background: color-mix(in oklch, var(--destructive) 8%, transparent);
+
+    & h3,
+    & li::marker {
+      @apply text-destructive;
+    }
+  }
+  .entry-section-note {
+    background: color-mix(in oklch, var(--color-amber-500) 10%, transparent);
+
+    & h3,
+    & li::marker {
+      @apply text-amber-700 dark:text-amber-300;
+    }
+  }
+
   .entry-editor .tiptap {
     @apply outline-none;
   }
