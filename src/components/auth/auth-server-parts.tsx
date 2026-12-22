@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getEnabledSocialProviders } from "@/lib/auth-providers";
+import { getConfiguredSocialProviders } from "@/lib/auth-providers";
+import { getSignInProviders } from "@/lib/github-sign-in";
 import { getSession } from "@/lib/session";
 import { signupsOpen } from "@/lib/signups";
 
@@ -17,7 +18,7 @@ export async function RedirectIfSignedIn() {
 export async function SocialSignIn() {
   // Read OAuth config per request so a prebuilt image picks up runtime env vars.
   await connection();
-  const providers = getEnabledSocialProviders();
+  const providers = await getSignInProviders();
   if (providers.length > 0) return <SocialButtons providers={providers} />;
   return (
     <Alert>
@@ -33,7 +34,7 @@ export async function SocialSignIn() {
 /** Tells newcomers how to get in: a first Google sign-in creates their account, unless the admin closed sign-ups. */
 export async function NewcomerHint() {
   await connection();
-  if (!getEnabledSocialProviders().includes("google")) return null;
+  if (!getConfiguredSocialProviders().includes("google")) return null;
   return (
     <p className="animate-enter text-center text-sm text-muted-foreground [--stagger:8]">
       {(await signupsOpen())

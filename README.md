@@ -19,9 +19,9 @@ A daily work log for people who juggle several projects. Type what you did, see 
 - **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket, Google Cloud Storage or the server's own bucket, plus a JSON download and restore.
 - **Accounts**: everyone signs in with Google, including the one admin, whose email is set in `.env`. There are no passwords.
 - **Profile** (account menu → Profile): your display name, a photo (cropped to a square and scaled down in the browser before upload), your time zone and the accounts you sign in with.
-  - Connect GitHub to sign in with it too. It never creates an account, so everyone joins with Google first. Disconnecting needs a sign-in from the last 24 hours, and your last Google account stays connected.
+  - Once the admin turns GitHub sign-in on, connect GitHub to sign in with it too. It never creates an account, so everyone joins with Google first. Disconnecting needs a sign-in from the last 24 hours, and your last Google account stays connected.
   - Your email is how you sign in, so only the admin can change it. The admin's own email is changed in `.env`.
-- **Users**: the admin adds people by their Google email, changes their name or email, disables or deletes accounts and can close sign-ups. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
+- **Users**: the admin adds people by their Google email, changes their name or email, disables or deletes accounts, can close sign-ups and turns GitHub sign-in on or off. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
 - **Installable** as an app on phones and desktops (PWA).
 
 ## Tech stack
@@ -79,7 +79,7 @@ Everyone signs in with Google, the admin too, so [set up Google sign-in](#sign-i
 | `VAPID_SUBJECT` | Push notifications | Still the placeholder `mailto:you@example.com` after `make env`. Replace it with a `mailto:` or `https:` address you own; push services use it to contact you about problems. |
 | `CRON_SECRET` | Reminders and nightly backups | Callers of `/api/cron/*` must send `Authorization: Bearer <CRON_SECRET>`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Signing in | Everyone signs in with Google, the admin too. "Continue with Google" appears once both are set. See [Sign in with Google](#sign-in-with-google). |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | "Continue with GitHub" | Optional, set up the same way. People connect GitHub on their Profile before they can sign in with it. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | "Continue with GitHub" | Optional, set up the same way. The admin then turns GitHub sign-in on in Users, and people connect GitHub on their Profile before they can sign in with it. |
 | `TELEGRAM_BOT_TOKEN` | Telegram reminders | Optional. One bot (from [@BotFather](https://t.me/BotFather)) messages everyone; each person adds their own chat ID in Settings. |
 | `BACKUP_GCS_BUCKET`, `BACKUP_GCS_PREFIX` | "This server's bucket" | Optional. A Google Cloud Storage bucket that the server writes with its own Google credentials, each account in its own folder, plus an optional folder for all of them. See [This server's bucket](#this-servers-bucket). |
 | `BACKUP_TRUST_USERS` | Private instances | Optional, off by default. See [Backups](#backups). |
@@ -132,7 +132,7 @@ make prod-up   # production
 
 The sign-in page then shows **Continue with Google**. A first Google sign-in creates an account, unless the admin has closed sign-ups; people the admin added get in either way. If the email already belongs to an account, such as the admin's, the Google login joins it.
 
-GitHub never creates an account, and never joins one just because the email matches: people sign in with Google, connect GitHub on their Profile under Connected accounts, and from then on can continue with either.
+GitHub stays off until the admin turns on **Sign in with GitHub** in Users; the switch needs both GitHub values. It never creates an account, and never joins one just because the email matches: people sign in with Google, connect GitHub on their Profile under Connected accounts, and from then on can continue with either. Turning the switch off again stops GitHub sign-ins and new connections; connected accounts stay listed on Profiles, where people can disconnect them.
 
 ## Reminders
 
@@ -200,7 +200,8 @@ The admin opens **Users** from the account menu, where they can:
 - change someone's name or email. They stay signed in, and their Google sign-in keeps working;
 - sign someone out everywhere;
 - disable an account, which signs it out and blocks signing in until it's enabled again, or delete it with all its projects and entries;
-- turn off **Anyone can join with Google**. Then only people the admin added get in, and a first Google sign-in from anyone else is turned away. Existing accounts sign in as usual.
+- turn off **Anyone can join with Google**. Then only people the admin added get in, and a first Google sign-in from anyone else is turned away. Existing accounts sign in as usual;
+- turn **Sign in with GitHub** on or off. It's off at first and needs GitHub set up (see [GitHub](#github-optional)). While it's on, people connect GitHub on their Profile and can then sign in with it.
 
 The list shows how each person signs in, when they joined and were last active, and their hours this week and overall. Entries stay private: the admin can't open or impersonate other accounts. The admin's own account can't be changed there; that's what their Profile and `.env` are for.
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { betterAuth, type GenericEndpointContext } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { createAccessControl } from "better-auth/plugins/access";
 import { admin } from "better-auth/plugins/admin";
@@ -9,9 +9,10 @@ import { defaultStatements } from "better-auth/plugins/admin/access";
 import { z } from "zod";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { ACCOUNT_DISABLED, GITHUB_NOT_CONNECTED, SIGNUP_CLOSED } from "@/lib/auth-errors";
-import { getEnabledSocialProviders } from "@/lib/auth-providers";
+import { ACCOUNT_DISABLED, GITHUB_NOT_CONNECTED, GITHUB_SIGN_IN_OFF, SIGNUP_CLOSED } from "@/lib/auth-errors";
+import { getConfiguredSocialProviders } from "@/lib/auth-providers";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/dates";
+import { githubSignInOn } from "@/lib/github-sign-in";
 import { signupsOpen } from "@/lib/signups";
 
 // The ADMIN_EMAIL account is the only admin (see admin-account.ts), so the role can't be given
@@ -37,7 +38,7 @@ async function isSignedInAs(ctx: GenericEndpointContext | null | undefined, user
 }
 
 function createAuth() {
-  const enabled = getEnabledSocialProviders();
+  const enabled = getConfiguredSocialProviders();
 
   return betterAuth({
     appName: "Dailo",
@@ -86,6 +87,15 @@ function createAuth() {
       "/admin/impersonate-user",
       "/admin/stop-impersonating",
     ],
+    hooks: {
+      // The admin turns GitHub on and off in Users. Without its keys GitHub isn't set up at all.
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-in/social" && ctx.path !== "/link-social") return;
+        if (ctx.body?.provider === "github" && !(await githubSignInOn())) {
+          throw new APIError("FORBIDDEN", { ...GITHUB_SIGN_IN_OFF });
+        }
+      }),
+    },
     databaseHooks: {
       user: {
         create: {

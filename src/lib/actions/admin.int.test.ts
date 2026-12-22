@@ -6,12 +6,14 @@ import {
   addAccount,
   deleteAccount,
   setAccountDisabled,
+  setGitHubSignIn,
   setSignupsOpen,
   signOutAccount,
   updateAccountDetails,
 } from "@/lib/actions/admin";
 import { getAuth } from "@/lib/auth";
 import { getSignInMethods } from "@/lib/queries/account";
+import { githubSignInOn } from "@/lib/github-sign-in";
 import { signupsOpen } from "@/lib/signups";
 import { signInWithGoogle, signInWithSession } from "@/test/auth";
 import * as factories from "@/test/factories";
@@ -54,6 +56,7 @@ describe("admin actions", () => {
       () => deleteAccount(other.id),
       () => updateAccountDetails(other.id, { name: "Mallory", email: "mallory@example.test" }),
       () => setSignupsOpen(false),
+      () => setGitHubSignIn(true),
     ];
     for (const attempt of attempts) await expect(attempt()).rejects.toMatchObject(NOT_FOUND);
 
@@ -63,6 +66,7 @@ describe("admin actions", () => {
     ]);
     expect(await userRow(other.id)).toMatchObject({ name: other.name, email: other.email });
     expect(await signupsOpen()).toBe(true);
+    expect(await githubSignInOn()).toBe(false);
   });
 
   it("are also checked by Better Auth, against the role saved in the database", async () => {

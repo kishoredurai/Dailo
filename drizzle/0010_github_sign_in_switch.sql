@@ -1,0 +1,1 @@
+ALTER TABLE "app_settings" ADD COLUMN "github_sign_in_enabled" boolean DEFAULT false NOT NULL;

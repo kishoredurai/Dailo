@@ -9,6 +9,7 @@ import { appSettings } from "@/db/schema";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
 import { requireAdmin } from "@/lib/admin";
 import { getAuth } from "@/lib/auth";
+import { getConfiguredSocialProviders } from "@/lib/auth-providers";
 import { MAX_NAME_LENGTH } from "@/lib/profile";
 
 const YOURSELF = "Change your own account on your Profile page.";
@@ -132,6 +133,21 @@ export async function setSignupsOpen(open: boolean): Promise<ActionResult> {
   await requireAdmin();
   const signupEnabled = z.boolean().parse(open);
   await db.insert(appSettings).values({ signupEnabled }).onConflictDoUpdate({ target: appSettings.id, set: { signupEnabled } });
+  refresh();
+  return ok();
+}
+
+/** Lets people sign in with GitHub once they've connected it on their Profile. Accounts still start with Google. */
+export async function setGitHubSignIn(on: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  const githubSignInEnabled = z.boolean().parse(on);
+  if (githubSignInEnabled && !getConfiguredSocialProviders().includes("github")) {
+    return fail("Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET on the server first.");
+  }
+  await db
+    .insert(appSettings)
+    .values({ githubSignInEnabled })
+    .onConflictDoUpdate({ target: appSettings.id, set: { githubSignInEnabled } });
   refresh();
   return ok();
 }

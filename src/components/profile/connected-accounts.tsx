@@ -21,8 +21,11 @@ const LINK_ERRORS: Record<string, (label: string) => string> = {
   access_denied: (label) => `Connecting ${label} was cancelled.`,
 };
 
-/** A provider that's set up on this server, or that the person connected before it was removed. */
-export type ProviderStatus = { provider: SocialProvider; accounts: LinkedAccount[] };
+/**
+ * A provider people can sign in with here, or one the person connected before it was turned off
+ * or removed. Those can only be disconnected.
+ */
+export type ProviderStatus = { provider: SocialProvider; available: boolean; accounts: LinkedAccount[] };
 
 type ConnectedAccountsProps = {
   providers: ProviderStatus[];
@@ -43,10 +46,16 @@ export function ConnectedAccounts({ providers, timezone }: ConnectedAccountsProp
         <CardDescription>The accounts you sign in to Dailo with.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {providers.flatMap(({ provider, accounts }) =>
+        {providers.flatMap(({ provider, available, accounts }) =>
           accounts.length > 0
             ? accounts.map((account) => (
-                <LinkedRow key={account.id} account={account} canDisconnect={canDisconnect(account)} timezone={timezone} />
+                <LinkedRow
+                  key={account.id}
+                  account={account}
+                  available={available}
+                  canDisconnect={canDisconnect(account)}
+                  timezone={timezone}
+                />
               ))
             : [<UnlinkedRow key={provider} provider={provider} />],
         )}
@@ -97,7 +106,9 @@ function ProviderRow({ provider, detail, children }: { provider: SocialProvider;
   );
 }
 
-function LinkedRow({ account, canDisconnect, timezone }: { account: LinkedAccount; canDisconnect: boolean; timezone: string }) {
+type LinkedRowProps = { account: LinkedAccount; available: boolean; canDisconnect: boolean; timezone: string };
+
+function LinkedRow({ account, available, canDisconnect, timezone }: LinkedRowProps) {
   const [pending, startTransition] = useTransition();
   const label = SOCIAL_PROVIDER_LABELS[account.provider];
   const linkedOn = formatDateKey(todayKey(timezone, new Date(account.linkedAt)), { month: "short", day: "numeric", year: "numeric" });
@@ -115,7 +126,10 @@ function LinkedRow({ account, canDisconnect, timezone }: { account: LinkedAccoun
   }
 
   return (
-    <ProviderRow provider={account.provider} detail={`Connected on ${linkedOn}`}>
+    <ProviderRow
+      provider={account.provider}
+      detail={available ? `Connected on ${linkedOn}` : `Connected on ${linkedOn}. Signing in with ${label} is turned off.`}
+    >
       <Button variant="ghost" size="sm" disabled={pending} onClick={disconnect}>
         {pending && <Spinner />}
         Disconnect

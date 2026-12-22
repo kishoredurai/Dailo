@@ -137,6 +137,7 @@ export const appSettings = pgTable(
   {
     id: boolean("id").default(true).primaryKey(),
     signupEnabled: boolean("signup_enabled").default(true).notNull(),
+    githubSignInEnabled: boolean("github_sign_in_enabled").default(false).notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
       .$onUpdate(() => new Date())

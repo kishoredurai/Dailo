@@ -4,7 +4,8 @@ import { PageHeader } from "@/components/page-header";
 import { ConnectedAccounts, type ProviderStatus } from "@/components/profile/connected-accounts";
 import { ProfileDetails } from "@/components/profile/profile-details";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getEnabledSocialProviders, SOCIAL_PROVIDERS } from "@/lib/auth-providers";
+import { SOCIAL_PROVIDERS } from "@/lib/auth-providers";
+import { getSignInProviders } from "@/lib/github-sign-in";
 import { getLinkedAccounts } from "@/lib/queries/account";
 import { requireUser } from "@/lib/session";
 
@@ -12,12 +13,12 @@ export const metadata: Metadata = { title: "Profile" };
 
 async function ProfileSections() {
   const user = await requireUser();
-  const linked = await getLinkedAccounts(user.id);
-  const enabled = getEnabledSocialProviders();
+  const [linked, available] = await Promise.all([getLinkedAccounts(user.id), getSignInProviders()]);
   const providers: ProviderStatus[] = SOCIAL_PROVIDERS.map((provider) => ({
     provider,
+    available: available.includes(provider),
     accounts: linked.filter((account) => account.provider === provider),
-  })).filter((status) => enabled.includes(status.provider) || status.accounts.length > 0);
+  })).filter((status) => status.available || status.accounts.length > 0);
 
   return (
     <div className="stagger-enter flex max-w-2xl flex-col gap-4">

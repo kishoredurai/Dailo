@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AddUserButton } from "@/components/admin/add-user-button";
 import { PeopleList } from "@/components/admin/people-list";
-import { SignupSettings } from "@/components/admin/signup-settings";
+import { SignInSettings } from "@/components/admin/sign-in-settings";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/lib/admin";
-import { getEnabledSocialProviders } from "@/lib/auth-providers";
+import { getConfiguredSocialProviders } from "@/lib/auth-providers";
 import { addDays, startOfIsoWeek, todayKey } from "@/lib/dates";
+import { githubSignInOn } from "@/lib/github-sign-in";
 import { listAccounts } from "@/lib/queries/admin";
 import { signupsOpen } from "@/lib/signups";
 
@@ -20,10 +21,12 @@ async function UsersAdmin() {
   const admin = await requireAdmin();
   const today = todayKey(admin.timezone);
   const weekStart = startOfIsoWeek(today);
-  const [accounts, open] = await Promise.all([
+  const [accounts, open, githubOn] = await Promise.all([
     listAccounts({ start: weekStart, end: addDays(weekStart, 6) }),
     signupsOpen(),
+    githubSignInOn(),
   ]);
+  const configured = getConfiguredSocialProviders();
 
   return (
     <>
@@ -31,7 +34,7 @@ async function UsersAdmin() {
         <AddUserButton />
       </PageHeader>
       <div className="flex animate-enter flex-col gap-4 [--stagger:1]">
-        {!getEnabledSocialProviders().includes("google") && (
+        {!configured.includes("google") && (
           <Alert>
             <AlertTriangleIcon />
             <AlertTitle>Google sign-in isn&apos;t set up</AlertTitle>
@@ -41,7 +44,7 @@ async function UsersAdmin() {
             </AlertDescription>
           </Alert>
         )}
-        <SignupSettings open={open} />
+        <SignInSettings signupsOpen={open} github={{ configured: configured.includes("github"), on: githubOn }} />
         <PeopleList accounts={accounts} currentUserId={admin.id} today={today} timezone={admin.timezone} />
       </div>
     </>
@@ -56,7 +59,7 @@ function UsersAdminSkeleton() {
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
       <div className="flex flex-col gap-4">
-        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-52 rounded-xl" />
         <Skeleton className="h-64 rounded-xl" />
       </div>
     </>
