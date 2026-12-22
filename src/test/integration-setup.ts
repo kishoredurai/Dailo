@@ -18,6 +18,11 @@ process.env.GOOGLE_CLIENT_ID = "test-google-client-id";
 process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";
 process.env.GITHUB_CLIENT_ID = "test-github-client-id";
 process.env.GITHUB_CLIENT_SECRET = "test-github-client-secret";
+// Files that test the SSO provider set it up with fakeSsoProvider().
+delete process.env.OIDC_ISSUER;
+delete process.env.OIDC_CLIENT_ID;
+delete process.env.OIDC_CLIENT_SECRET;
+delete process.env.OIDC_NAME;
 const { db } = await import("@/db");
 
 // The real module reads Better Auth cookies from the request; tests pick the user directly.

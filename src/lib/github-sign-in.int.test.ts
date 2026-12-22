@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { appSettings, sessions, users } from "@/db/schema";
 import { setGitHubSignIn } from "@/lib/actions/admin";
-import { getSignInProviders, githubSignInOn } from "@/lib/github-sign-in";
 import { getSignInMethods } from "@/lib/queries/account";
-import { continueWithGitHub, GITHUB_DONE, GITHUB_FAILED, signInWithGoogle, signInWithSession } from "@/test/auth";
+import { getProviderSwitches, getSignInProviders } from "@/lib/sign-in-providers";
+import { continueWithGitHub, DONE_PAGE, FAILED_PAGE, signInWithGoogle, signInWithSession } from "@/test/auth";
 import * as factories from "@/test/factories";
 
-const SIGNED_IN = { to: GITHUB_DONE, error: null };
-const NOT_CONNECTED = { to: GITHUB_FAILED, error: "GITHUB_NOT_CONNECTED" };
-const TURNED_OFF = { to: null, error: "GITHUB_SIGN_IN_OFF" };
+const SIGNED_IN = { to: DONE_PAGE, error: null };
+const NOT_CONNECTED = { to: FAILED_PAGE, error: "GITHUB_NOT_CONNECTED" };
+const TURNED_OFF = { to: null, error: "SIGN_IN_OFF" };
 
 async function joinWithGoogle(email: string) {
   const { data } = await signInWithGoogle(email);
@@ -29,7 +29,7 @@ describe("signing in with GitHub", () => {
 
   it("never creates an account: everyone starts with Google", async () => {
     expect(await continueWithGitHub({ id: "gh-1", email: "new@example.test" })).toEqual({
-      to: GITHUB_FAILED,
+      to: FAILED_PAGE,
       error: "signup_disabled",
     });
     expect(await db.select().from(users)).toEqual([]);
@@ -62,7 +62,7 @@ describe("signing in with GitHub", () => {
 
 describe("the admin's GitHub switch", () => {
   it("is off until the admin turns it on, which offers GitHub next to Google", async () => {
-    expect(await githubSignInOn()).toBe(false);
+    expect((await getProviderSwitches()).github).toBe(false);
     expect(await getSignInProviders()).toEqual(["google"]);
 
     await signInWithSession(await factories.createUser({ role: "admin" }));
@@ -92,7 +92,7 @@ describe("the admin's GitHub switch", () => {
         ok: false,
         error: "Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET on the server first.",
       });
-      expect(await githubSignInOn()).toBe(false);
+      expect((await getProviderSwitches()).github).toBe(false);
 
       await setGitHubSwitch(true);
       expect(await getSignInProviders()).toEqual(["google"]);

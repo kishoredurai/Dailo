@@ -21,7 +21,7 @@ export async function getSignInMethods(userId: string): Promise<SignInMethods> {
 
 export type LinkedAccount = { id: string; provider: SocialProvider; linkedAt: string };
 
-/** The user's GitHub and Google logins, oldest first. */
+/** The user's Google, SSO and GitHub logins, oldest first. */
 export async function getLinkedAccounts(userId: string): Promise<LinkedAccount[]> {
   const rows = await db
     .select({ id: accounts.id, providerId: accounts.providerId, createdAt: accounts.createdAt })

@@ -8,26 +8,32 @@ import { db } from "@/db";
 import { accounts } from "@/db/schema";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
 import { getAuth } from "@/lib/auth";
-import { isSocialProvider, SOCIAL_PROVIDER_LABELS } from "@/lib/auth-providers";
+import { isPrimaryProvider, isSocialProvider, joinWith, providerLabels, type SocialProvider } from "@/lib/auth-providers";
 import { requireUser } from "@/lib/session";
+import { getSignInProviders } from "@/lib/sign-in-providers";
 
 /**
- * Disconnects a Google or GitHub login, as long as another way to sign in is left. The last Google
- * login stays too: everyone signs in with Google, and GitHub is only an extra.
+ * Disconnects a login, as long as another one that works right now is left. A Google or SSO login
+ * also needs another of those left: they're what accounts sign in with, and GitHub is only an extra.
  */
 export async function disconnectAccount(accountId: string): Promise<ActionResult> {
   const user = await requireUser();
-  const logins = await db
-    .select({ id: accounts.id, providerId: accounts.providerId })
-    .from(accounts)
-    .where(eq(accounts.userId, user.id));
+  const [logins, available] = await Promise.all([
+    db.select({ id: accounts.id, providerId: accounts.providerId }).from(accounts).where(eq(accounts.userId, user.id)),
+    getSignInProviders(),
+  ]);
   const target = logins.find((login) => login.id === accountId);
   if (!target || !isSocialProvider(target.providerId)) return fail("That account isn't connected anymore.");
-  const label = SOCIAL_PROVIDER_LABELS[target.providerId];
-  const others = logins.filter((login) => login.id !== target.id && isSocialProvider(login.providerId));
-  if (others.length === 0) return fail(`${label} is how you sign in, so it can't be disconnected.`);
-  if (target.providerId === "google" && !others.some((login) => login.providerId === "google")) {
-    return fail("Everyone signs in to Dailo with Google, so your last Google account stays connected.");
+  const labels = providerLabels();
+  const label = labels[target.providerId];
+  const leftOver = (counts: (provider: SocialProvider) => boolean) =>
+    logins.some(
+      ({ id, providerId }) =>
+        id !== target.id && isSocialProvider(providerId) && available.includes(providerId) && counts(providerId),
+    );
+  if (!leftOver(() => true)) return fail(`${label} is how you sign in, so it can't be disconnected.`);
+  if (isPrimaryProvider(target.providerId) && !leftOver(isPrimaryProvider)) {
+    return fail(`Everyone signs in to Dailo with ${joinWith(available, labels)}, so your last ${label} account stays connected.`);
   }
 
   try {

@@ -67,7 +67,7 @@ export const userAvatars = pgTable("user_avatars", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// Better Auth tables. Everyone signs in with Google or GitHub, so accounts.password stays empty.
+// Better Auth tables. Everyone signs in with Google, the SSO provider or GitHub, so accounts.password stays empty.
 export const sessions = pgTable(
   "sessions",
   {
@@ -138,6 +138,7 @@ export const appSettings = pgTable(
     id: boolean("id").default(true).primaryKey(),
     signupEnabled: boolean("signup_enabled").default(true).notNull(),
     githubSignInEnabled: boolean("github_sign_in_enabled").default(false).notNull(),
+    oidcSignInEnabled: boolean("oidc_sign_in_enabled").default(false).notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
       .$onUpdate(() => new Date())

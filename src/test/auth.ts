@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { getAuth } from "@/lib/auth";
 import type { CurrentUser } from "@/lib/session";
 import { setTestRequestHeaders, signInAs } from "@/test/session";
+import { approveSsoSignIn, type SsoUser } from "@/test/sso";
 
 /** A new Better Auth session for the user, as the cookie a browser would send. */
 async function sessionCookie(userId: string) {
@@ -32,24 +33,18 @@ export async function signInWithGoogle(email: string, googleId = `google-${email
   });
 }
 
-export const GITHUB_DONE = "/signed-in";
-export const GITHUB_FAILED = "/sign-in-failed";
+/** Where the browser goes after signing in or connecting with a provider, and where when that fails. */
+export const DONE_PAGE = "/signed-in";
+export const FAILED_PAGE = "/sign-in-failed";
 
 /**
- * Better Auth's real GitHub flow with GitHub's side faked: starts signing in, or connecting GitHub
- * on the Profile of `connecting`, and comes back from GitHub as `githubUser`. Tells where the
- * browser goes next and with which error, or the error that stopped it from starting.
+ * Better Auth's real flow: starts signing in, or connecting the provider on the Profile of
+ * `connecting`. `approve` plays the provider, turning its authorization URL into the query the
+ * browser comes back to Dailo with. Tells where the browser goes next and with which error, or the
+ * error that stopped it from starting.
  */
-export async function continueWithGitHub(githubUser: { id: string; email: string }, connecting?: { id: string }) {
+async function continueWith(provider: "github" | "oidc", approve: (authorization: URL) => string, connecting?: { id: string }) {
   const auth = getAuth();
-  const github = (await auth.$context).socialProviders.find(({ id }) => id === "github");
-  if (!github) throw new Error("GitHub isn't set up: GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are missing.");
-  vi.spyOn(github, "validateAuthorizationCode").mockResolvedValue({ accessToken: "from-github", tokenType: "bearer" });
-  vi.spyOn(github, "getUserInfo").mockResolvedValue({
-    user: { email: githubUser.email, emailVerified: true, name: "From GitHub" },
-    data: { id: githubUser.id },
-  });
-
   const cookies = connecting ? [await sessionCookie(connecting.id)] : [];
   const request = (path: string, body?: object) =>
     auth.handler(
@@ -61,15 +56,33 @@ export async function continueWithGitHub(githubUser: { id: string; email: string
     );
 
   const start = await request(connecting ? "/link-social" : "/sign-in/social", {
-    provider: "github",
-    callbackURL: GITHUB_DONE,
-    errorCallbackURL: GITHUB_FAILED,
+    provider,
+    callbackURL: DONE_PAGE,
+    errorCallbackURL: FAILED_PAGE,
   });
   if (!start.ok) return { to: null, error: ((await start.json()) as { code?: string }).code ?? null };
   cookies.push(...start.headers.getSetCookie().map((cookie) => cookie.split(";")[0]));
-  const state = new URL(((await start.json()) as { url: string }).url).searchParams.get("state");
+  const authorization = new URL(((await start.json()) as { url: string }).url);
 
-  const callback = await request(`/callback/github?code=from-github&state=${state}`);
+  const callback = await request(`/callback/${provider}?${approve(authorization)}`);
   const next = new URL(callback.headers.get("location") ?? "/", process.env.APP_URL);
   return { to: next.pathname, error: next.searchParams.get("error") };
+}
+
+/** Continues with GitHub, which answers as `githubUser`. */
+export async function continueWithGitHub(githubUser: { id: string; email: string }, connecting?: { id: string }) {
+  const github = (await getAuth().$context).socialProviders.find(({ id }) => id === "github");
+  if (!github) throw new Error("GitHub isn't set up: GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are missing.");
+  vi.spyOn(github, "validateAuthorizationCode").mockResolvedValue({ accessToken: "from-github", tokenType: "bearer" });
+  vi.spyOn(github, "getUserInfo").mockResolvedValue({
+    user: { email: githubUser.email, emailVerified: true, name: "From GitHub" },
+    data: { id: githubUser.id },
+  });
+  const approve = (authorization: URL) => `code=from-github&state=${authorization.searchParams.get("state")}`;
+  return continueWith("github", approve, connecting);
+}
+
+/** Continues with the SSO provider, where `user` logs in. Needs fakeSsoProvider() in the test file. */
+export async function continueWithSso(user: SsoUser, connecting?: { id: string }) {
+  return continueWith("oidc", (authorization) => approveSsoSignIn(authorization, user), connecting);
 }

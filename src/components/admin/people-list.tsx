@@ -36,7 +36,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { UserAvatar } from "@/components/user-avatar";
 import type { ActionResult, FieldErrors } from "@/lib/action-result";
 import { deleteAccount, setAccountDisabled, signOutAccount, updateAccountDetails } from "@/lib/actions/admin";
-import { SOCIAL_PROVIDER_LABELS } from "@/lib/auth-providers";
+import type { SocialProvider } from "@/lib/auth-providers";
 import { addDays, formatDateKey, todayKey } from "@/lib/dates";
 import { formatDuration } from "@/lib/duration";
 import { MAX_NAME_LENGTH } from "@/lib/profile";
@@ -54,17 +54,16 @@ function applyChange(accounts: ManagedAccount[], change: OptimisticChange) {
 const andList = new Intl.ListFormat("en", { type: "conjunction" });
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function signInLabel({ providers }: SignInMethods) {
-  return providers.length > 0
-    ? andList.format(providers.map((provider) => SOCIAL_PROVIDER_LABELS[provider]))
-    : "Hasn't signed in yet";
+type ProviderLabels = Record<SocialProvider, string>;
+
+function signInLabel({ providers }: SignInMethods, labels: ProviderLabels) {
+  return providers.length > 0 ? andList.format(providers.map((provider) => labels[provider])) : "Hasn't signed in yet";
 }
 
 /** What changing someone's email means for how they sign in. */
-function emailHint({ providers }: SignInMethods) {
-  if (providers.length === 0) return "Their first Google sign-in has to use this email.";
-  const labels = andList.format(providers.map((provider) => SOCIAL_PROVIDER_LABELS[provider]));
-  return `They stay signed in, and signing in with ${labels} keeps working.`;
+function emailHint({ providers }: SignInMethods, labels: ProviderLabels, joinWith: string) {
+  if (providers.length === 0) return `Their first ${joinWith} sign-in has to use this email.`;
+  return `They stay signed in, and signing in with ${andList.format(providers.map((provider) => labels[provider]))} keeps working.`;
 }
 
 function dayLabel(key: string, today: string) {
@@ -88,9 +87,13 @@ type PeopleListProps = {
   /** Today in the admin's time zone, so server and browser render the same labels. */
   today: string;
   timezone: string;
+  /** Provider names from the server, which knows what the SSO provider is called. */
+  labels: ProviderLabels;
+  /** How people join, such as "Google or Keycloak". */
+  joinWith: string;
 };
 
-export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleListProps) {
+export function PeopleList({ accounts, currentUserId, today, timezone, labels, joinWith }: PeopleListProps) {
   const [optimisticAccounts, applyOptimistic] = useOptimistic(accounts, applyChange);
   const [, startTransition] = useTransition();
   const [editTarget, setEditTarget] = useState<ManagedAccount | null>(null);
@@ -148,6 +151,7 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
               isYou={account.id === currentUserId}
               today={today}
               timezone={timezone}
+              labels={labels}
               onEdit={() => {
                 setEditTarget(account);
                 setEditOpen(true);
@@ -164,11 +168,16 @@ export function PeopleList({ accounts, currentUserId, today, timezone }: PeopleL
       </motion.ul>
       {optimisticAccounts.length === 1 && (
         <p className="mt-3 text-center text-sm text-muted-foreground">
-          You&apos;re the only one here. Add people, or let anyone in with Google.
+          You&apos;re the only one here. Add people, or let anyone in with {joinWith}.
         </p>
       )}
 
-      <EditDetailsDialog open={editOpen} onOpenChange={setEditOpen} account={editTarget} />
+      <EditDetailsDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        account={editTarget}
+        hint={(signIn) => emailHint(signIn, labels, joinWith)}
+      />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
@@ -195,9 +204,15 @@ type AccountActions = {
   onDelete: () => void;
 };
 
-type AccountRowProps = AccountActions & { account: ManagedAccount; isYou: boolean; today: string; timezone: string };
+type AccountRowProps = AccountActions & {
+  account: ManagedAccount;
+  isYou: boolean;
+  today: string;
+  timezone: string;
+  labels: ProviderLabels;
+};
 
-function AccountRow({ account, isYou, today, timezone, ...actions }: AccountRowProps) {
+function AccountRow({ account, isYou, today, timezone, labels, ...actions }: AccountRowProps) {
   const dayOf = (iso: string) => todayKey(timezone, new Date(iso));
 
   return (
@@ -226,7 +241,7 @@ function AccountRow({ account, isYou, today, timezone, ...actions }: AccountRowP
             </div>
             <p className="truncate text-sm text-muted-foreground">{account.email}</p>
             <p className="truncate text-xs text-muted-foreground">
-              {signInLabel(account.signIn)} · Joined{" "}
+              {signInLabel(account.signIn, labels)} · Joined{" "}
               {formatDateKey(dayOf(account.joinedAt), { month: "short", day: "numeric", year: "numeric" })}
             </p>
           </div>
@@ -294,13 +309,17 @@ function AccountMenu({ account, onEdit, onSetDisabled, onSignOut, onDelete }: Ac
   );
 }
 
+/** What changing the email means for how they sign in. */
+type EmailHint = (signIn: SignInMethods) => string;
+
 type AccountDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   account: ManagedAccount | null;
+  hint: EmailHint;
 };
 
-function EditDetailsDialog({ open, onOpenChange, account }: AccountDialogProps) {
+function EditDetailsDialog({ open, onOpenChange, account, hint }: AccountDialogProps) {
   return (
     <ResponsiveDialog
       open={open}
@@ -308,12 +327,12 @@ function EditDetailsDialog({ open, onOpenChange, account }: AccountDialogProps) 
       title="Edit name and email"
       description={account && `Let ${account.name} know if you change their email.`}
     >
-      {account && <EditDetailsForm key={account.id} account={account} onDone={() => onOpenChange(false)} />}
+      {account && <EditDetailsForm key={account.id} account={account} hint={hint} onDone={() => onOpenChange(false)} />}
     </ResponsiveDialog>
   );
 }
 
-function EditDetailsForm({ account, onDone }: { account: ManagedAccount; onDone: () => void }) {
+function EditDetailsForm({ account, hint, onDone }: { account: ManagedAccount; hint: EmailHint; onDone: () => void }) {
   const id = useId();
   const [name, setName] = useState(account.name);
   const [email, setEmail] = useState(account.email);
@@ -382,7 +401,7 @@ function EditDetailsForm({ account, onDone }: { account: ManagedAccount; onDone:
             {error("email") ? (
               <FieldError>{error("email")}</FieldError>
             ) : (
-              <FieldDescription>{emailHint(account.signIn)}</FieldDescription>
+              <FieldDescription>{hint(account.signIn)}</FieldDescription>
             )}
           </Field>
         </FieldGroup>

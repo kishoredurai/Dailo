@@ -58,7 +58,7 @@ export async function uploadProfilePhoto(formData: FormData): Promise<ActionResu
   return ok();
 }
 
-/** Also clears a photo that came from GitHub or Google. */
+/** Also clears a photo that came from Google, GitHub or the SSO provider. */
 export async function removeProfilePhoto(): Promise<ActionResult> {
   const user = await requireUser();
   await db.transaction(async (tx) => {

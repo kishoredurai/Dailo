@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { accounts, sessions } from "@/db/schema";
+import { accounts, appSettings, sessions } from "@/db/schema";
 import { disconnectAccount } from "@/lib/actions/account";
 import { getLinkedAccounts, getSignInMethods } from "@/lib/queries/account";
 import { signInWithSession } from "@/test/auth";
@@ -10,6 +10,10 @@ import * as factories from "@/test/factories";
 async function link(userId: string, providerId: string, accountId = `${providerId}-${userId}`) {
   const [account] = await db.insert(accounts).values({ userId, providerId, accountId }).returning({ id: accounts.id });
   return account.id;
+}
+
+async function turnOnGitHub() {
+  await db.insert(appSettings).values({ githubSignInEnabled: true });
 }
 
 /** A password login from before everyone signed in with Google. */
@@ -62,11 +66,25 @@ describe("disconnectAccount", () => {
     const user = await factories.createUser();
     const google = await link(user.id, "google");
     await link(user.id, "github");
+    await turnOnGitHub();
     await signInWithSession(user);
 
     expect(await disconnectAccount(google)).toEqual({
       ok: false,
       error: "Everyone signs in to Dailo with Google, so your last Google account stays connected.",
+    });
+    expect(await getSignInMethods(user.id)).toEqual({ providers: ["google", "github"] });
+  });
+
+  it("doesn't count a login the admin turned off", async () => {
+    const user = await factories.createUser();
+    const google = await link(user.id, "google");
+    await link(user.id, "github");
+    await signInWithSession(user);
+
+    expect(await disconnectAccount(google)).toEqual({
+      ok: false,
+      error: "Google is how you sign in, so it can't be disconnected.",
     });
     expect(await getSignInMethods(user.id)).toEqual({ providers: ["google", "github"] });
   });

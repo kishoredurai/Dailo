@@ -2,20 +2,21 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { GitHubIcon, GoogleIcon } from "@/components/icons";
+import { PROVIDER_ICONS } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
-import { SOCIAL_PROVIDER_LABELS, type SocialProvider } from "@/lib/auth-providers";
+import type { SocialProvider } from "@/lib/auth-providers";
 import { welcomePath } from "@/lib/redirects";
 
-const ICONS: Record<SocialProvider, typeof GitHubIcon> = { github: GitHubIcon, google: GoogleIcon };
+/** A way into Dailo, with the name the server gives it. */
+export type SignInOption = { provider: SocialProvider; label: string };
 
 /** The only way into Dailo, the admin's too. */
-export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
+export function SocialButtons({ options }: { options: SignInOption[] }) {
   const [pending, setPending] = useState<SocialProvider | null>(null);
 
-  async function signIn(provider: SocialProvider) {
+  async function signIn({ provider, label }: SignInOption) {
     setPending(provider);
     const { error } = await authClient.signIn.social({
       provider,
@@ -23,19 +24,25 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
       errorCallbackURL: "/login?error=oauth",
     });
     if (error) {
-      toast.error(error.message ?? `Could not continue with ${SOCIAL_PROVIDER_LABELS[provider]}.`);
+      toast.error(error.message ?? `Could not continue with ${label}.`);
       setPending(null);
     }
   }
 
   return (
     <div className="flex animate-enter flex-col gap-2 [--stagger:3]">
-      {providers.map((provider) => {
-        const Icon = ICONS[provider];
+      {options.map((option) => {
+        const Icon = PROVIDER_ICONS[option.provider];
         return (
-          <Button key={provider} variant="outline" size="lg" disabled={pending !== null} onClick={() => signIn(provider)}>
-            {pending === provider ? <Spinner /> : <Icon />}
-            Continue with {SOCIAL_PROVIDER_LABELS[provider]}
+          <Button
+            key={option.provider}
+            variant="outline"
+            size="lg"
+            disabled={pending !== null}
+            onClick={() => signIn(option)}
+          >
+            {pending === option.provider ? <Spinner /> : <Icon />}
+            Continue with {option.label}
           </Button>
         );
       })}

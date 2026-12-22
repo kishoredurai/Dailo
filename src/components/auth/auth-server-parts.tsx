@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getConfiguredSocialProviders } from "@/lib/auth-providers";
-import { getSignInProviders } from "@/lib/github-sign-in";
+import { isPrimaryProvider, joinWith, providerLabels } from "@/lib/auth-providers";
 import { getSession } from "@/lib/session";
+import { getSignInProviders } from "@/lib/sign-in-providers";
 import { signupsOpen } from "@/lib/signups";
 
 /** Sends visitors who already have a valid session to their workspace. */
@@ -19,7 +19,10 @@ export async function SocialSignIn() {
   // Read OAuth config per request so a prebuilt image picks up runtime env vars.
   await connection();
   const providers = await getSignInProviders();
-  if (providers.length > 0) return <SocialButtons providers={providers} />;
+  const labels = providerLabels();
+  if (providers.length > 0) {
+    return <SocialButtons options={providers.map((provider) => ({ provider, label: labels[provider] }))} />;
+  }
   return (
     <Alert>
       <AlertTriangleIcon />
@@ -31,15 +34,17 @@ export async function SocialSignIn() {
   );
 }
 
-/** Tells newcomers how to get in: a first Google sign-in creates their account, unless the admin closed sign-ups. */
+/** Tells newcomers how to get in: a first Google or SSO sign-in creates their account, unless the admin closed sign-ups. */
 export async function NewcomerHint() {
   await connection();
-  if (!getConfiguredSocialProviders().includes("google")) return null;
+  const [available, open] = await Promise.all([getSignInProviders(), signupsOpen()]);
+  if (!available.some(isPrimaryProvider)) return null;
+  const providers = joinWith(available, providerLabels());
   return (
     <p className="animate-enter text-center text-sm text-muted-foreground [--stagger:8]">
-      {(await signupsOpen())
-        ? "New to Dailo? Continue with Google to create your account."
-        : "New to Dailo? Ask the admin to add you, then continue with Google."}
+      {open
+        ? `New to Dailo? Continue with ${providers} to create your account.`
+        : `New to Dailo? Ask the admin to add you, then continue with ${providers}.`}
     </p>
   );
 }

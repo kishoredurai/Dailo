@@ -1,4 +1,6 @@
-import type { SVGProps } from "react";
+import { KeyRoundIcon } from "lucide-react";
+import type { ComponentType, SVGProps } from "react";
+import type { SocialProvider } from "@/lib/auth-providers";
 
 export function GitHubIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -18,3 +20,10 @@ export function GoogleIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+/** The SSO provider could be Keycloak or any other, so it gets a key rather than a logo. */
+export const PROVIDER_ICONS: Record<SocialProvider, ComponentType<{ className?: string }>> = {
+  google: GoogleIcon,
+  oidc: KeyRoundIcon,
+  github: GitHubIcon,
+};

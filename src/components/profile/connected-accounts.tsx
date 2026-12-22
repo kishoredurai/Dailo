@@ -3,41 +3,45 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { GitHubIcon, GoogleIcon } from "@/components/icons";
+import { PROVIDER_ICONS } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { disconnectAccount } from "@/lib/actions/account";
 import { authClient } from "@/lib/auth-client";
-import { isSocialProvider, SOCIAL_PROVIDER_LABELS, type SocialProvider } from "@/lib/auth-providers";
+import { isPrimaryProvider, type SocialProvider } from "@/lib/auth-providers";
 import { formatDateKey, todayKey } from "@/lib/dates";
 import type { LinkedAccount } from "@/lib/queries/account";
 
-const ICONS: Record<SocialProvider, typeof GitHubIcon> = { github: GitHubIcon, google: GoogleIcon };
-
-// Better Auth's codes on the way back from GitHub or Google. The URL's error_description isn't shown, since anyone can write it.
+// Better Auth's codes on the way back from the provider. The URL's error_description isn't shown, since anyone can write it.
 const LINK_ERRORS: Record<string, (label: string) => string> = {
   account_already_linked_to_different_user: (label) => `That ${label} account is already connected to another Dailo account.`,
   access_denied: (label) => `Connecting ${label} was cancelled.`,
+  unable_to_link_account: (label) => `Couldn't connect ${label}. Check that your email is verified there, then try again.`,
 };
 
 /**
  * A provider people can sign in with here, or one the person connected before it was turned off
  * or removed. Those can only be disconnected.
  */
-export type ProviderStatus = { provider: SocialProvider; available: boolean; accounts: LinkedAccount[] };
+export type ProviderStatus = { provider: SocialProvider; label: string; available: boolean; accounts: LinkedAccount[] };
 
 type ConnectedAccountsProps = {
   providers: ProviderStatus[];
   timezone: string;
 };
 
+/** Same rules as disconnectAccount: a login that works is left, and for Google or SSO, another of those. */
+function canDisconnect(account: LinkedAccount, providers: ProviderStatus[]) {
+  const counts = isPrimaryProvider(account.provider) ? isPrimaryProvider : () => true;
+  return providers.some(
+    ({ provider, available, accounts }) =>
+      available && counts(provider) && accounts.some((other) => other.id !== account.id),
+  );
+}
+
 export function ConnectedAccounts({ providers, timezone }: ConnectedAccountsProps) {
-  useLinkResult();
-  const linkedCount = providers.reduce((count, status) => count + status.accounts.length, 0);
-  const googleCount = providers.find((status) => status.provider === "google")?.accounts.length ?? 0;
-  // Same rules as disconnectAccount: something to sign in with is left, and so is a Google account.
-  const canDisconnect = (account: LinkedAccount) => (account.provider === "google" ? googleCount > 1 : linkedCount > 1);
+  useLinkResult(providers);
 
   return (
     <Card>
@@ -46,26 +50,27 @@ export function ConnectedAccounts({ providers, timezone }: ConnectedAccountsProp
         <CardDescription>The accounts you sign in to Dailo with.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {providers.flatMap(({ provider, available, accounts }) =>
+        {providers.flatMap(({ provider, label, available, accounts }) =>
           accounts.length > 0
             ? accounts.map((account) => (
                 <LinkedRow
                   key={account.id}
                   account={account}
+                  label={label}
                   available={available}
-                  canDisconnect={canDisconnect(account)}
+                  canDisconnect={canDisconnect(account, providers)}
                   timezone={timezone}
                 />
               ))
-            : [<UnlinkedRow key={provider} provider={provider} />],
+            : [<UnlinkedRow key={provider} provider={provider} label={label} />],
         )}
       </CardContent>
     </Card>
   );
 }
 
-/** Tells the person how connecting went once GitHub or Google sends them back here, then tidies the URL. */
-function useLinkResult() {
+/** Tells the person how connecting went once the provider sends them back here, then tidies the URL. */
+function useLinkResult(providers: ProviderStatus[]) {
   const params = useSearchParams();
   const router = useRouter();
   const connected = params.get("connected");
@@ -74,22 +79,25 @@ function useLinkResult() {
 
   useEffect(() => {
     if (!connected && !error) return;
+    const labelOf = (id: string | null) => providers.find((status) => status.provider === id)?.label;
     if (error) {
-      const message =
-        provider && isSocialProvider(provider)
-          ? (LINK_ERRORS[error]?.(SOCIAL_PROVIDER_LABELS[provider]) ??
-            `Couldn't connect ${SOCIAL_PROVIDER_LABELS[provider]}. Please try again.`)
-          : "That account couldn't be connected. Please try again.";
+      const label = labelOf(provider);
+      const message = label
+        ? (LINK_ERRORS[error]?.(label) ?? `Couldn't connect ${label}. Please try again.`)
+        : "That account couldn't be connected. Please try again.";
       toast.error(message, { id: "link-result", duration: 10_000 });
-    } else if (connected && isSocialProvider(connected)) {
-      toast.success(`${SOCIAL_PROVIDER_LABELS[connected]} connected. You can sign in with it now.`, { id: "link-result" });
+    } else {
+      const label = labelOf(connected);
+      if (label) toast.success(`${label} connected. You can sign in with it now.`, { id: "link-result" });
     }
     router.replace("/profile", { scroll: false });
-  }, [connected, provider, error, router]);
+  }, [connected, provider, error, providers, router]);
 }
 
-function ProviderRow({ provider, detail, children }: { provider: SocialProvider; detail: string; children?: React.ReactNode }) {
-  const Icon = ICONS[provider];
+type ProviderRowProps = { provider: SocialProvider; label: string; detail: string; children?: React.ReactNode };
+
+function ProviderRow({ provider, label, detail, children }: ProviderRowProps) {
+  const Icon = PROVIDER_ICONS[provider];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -97,7 +105,7 @@ function ProviderRow({ provider, detail, children }: { provider: SocialProvider;
           <Icon className="size-4" />
         </span>
         <div className="min-w-0">
-          <p className="font-medium">{SOCIAL_PROVIDER_LABELS[provider]}</p>
+          <p className="font-medium">{label}</p>
           <p className="text-xs text-muted-foreground">{detail}</p>
         </div>
       </div>
@@ -106,11 +114,16 @@ function ProviderRow({ provider, detail, children }: { provider: SocialProvider;
   );
 }
 
-type LinkedRowProps = { account: LinkedAccount; available: boolean; canDisconnect: boolean; timezone: string };
+type LinkedRowProps = {
+  account: LinkedAccount;
+  label: string;
+  available: boolean;
+  canDisconnect: boolean;
+  timezone: string;
+};
 
-function LinkedRow({ account, available, canDisconnect, timezone }: LinkedRowProps) {
+function LinkedRow({ account, label, available, canDisconnect, timezone }: LinkedRowProps) {
   const [pending, startTransition] = useTransition();
-  const label = SOCIAL_PROVIDER_LABELS[account.provider];
   const linkedOn = formatDateKey(todayKey(timezone, new Date(account.linkedAt)), { month: "short", day: "numeric", year: "numeric" });
 
   function disconnect() {
@@ -121,15 +134,14 @@ function LinkedRow({ account, available, canDisconnect, timezone }: LinkedRowPro
     });
   }
 
+  const turnedOff = `Connected on ${linkedOn}. Signing in with ${label} is turned off.`;
   if (!canDisconnect) {
-    return <ProviderRow provider={account.provider} detail={`Connected on ${linkedOn}. It's how you sign in.`} />;
+    const detail = available ? `Connected on ${linkedOn}. It's how you sign in.` : turnedOff;
+    return <ProviderRow provider={account.provider} label={label} detail={detail} />;
   }
 
   return (
-    <ProviderRow
-      provider={account.provider}
-      detail={available ? `Connected on ${linkedOn}` : `Connected on ${linkedOn}. Signing in with ${label} is turned off.`}
-    >
+    <ProviderRow provider={account.provider} label={label} detail={available ? `Connected on ${linkedOn}` : turnedOff}>
       <Button variant="ghost" size="sm" disabled={pending} onClick={disconnect}>
         {pending && <Spinner />}
         Disconnect
@@ -138,9 +150,8 @@ function LinkedRow({ account, available, canDisconnect, timezone }: LinkedRowPro
   );
 }
 
-function UnlinkedRow({ provider }: { provider: SocialProvider }) {
+function UnlinkedRow({ provider, label }: { provider: SocialProvider; label: string }) {
   const [pending, setPending] = useState(false);
-  const label = SOCIAL_PROVIDER_LABELS[provider];
 
   async function connect() {
     setPending(true);
@@ -156,7 +167,7 @@ function UnlinkedRow({ provider }: { provider: SocialProvider }) {
   }
 
   return (
-    <ProviderRow provider={provider} detail="Not connected">
+    <ProviderRow provider={provider} label={label} detail="Not connected">
       <Button variant="outline" size="sm" disabled={pending} onClick={connect}>
         {pending && <Spinner />}
         Connect

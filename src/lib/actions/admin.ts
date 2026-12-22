@@ -43,7 +43,7 @@ async function otherAccount(userId: string): Promise<{ userId: string } | { refu
 }
 
 /**
- * Lets someone in even while sign-ups are closed: their first Google sign-in with this email
+ * Lets someone in even while sign-ups are closed: their first Google or SSO sign-in with this email
  * joins the account. The email counts as verified, because Better Auth only joins those.
  */
 export async function addAccount(input: AccountDetailsInput): Promise<ActionResult> {
@@ -63,7 +63,7 @@ export async function addAccount(input: AccountDetailsInput): Promise<ActionResu
   return ok();
 }
 
-/** Google finds the account by its own ID rather than the email, so their sign-in keeps working. */
+/** Providers find the account by their own ID rather than the email, so their sign-in keeps working. */
 export async function updateAccountDetails(userId: string, input: AccountDetailsInput): Promise<ActionResult> {
   const target = await otherAccount(userId);
   if ("refused" in target) return target.refused;
@@ -137,7 +137,22 @@ export async function setSignupsOpen(open: boolean): Promise<ActionResult> {
   return ok();
 }
 
-/** Lets people sign in with GitHub once they've connected it on their Profile. Accounts still start with Google. */
+/** Lets people join and sign in with the SSO provider, like with Google. */
+export async function setOidcSignIn(on: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  const oidcSignInEnabled = z.boolean().parse(on);
+  if (oidcSignInEnabled && !getConfiguredSocialProviders().includes("oidc")) {
+    return fail("Set OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET on the server first.");
+  }
+  await db
+    .insert(appSettings)
+    .values({ oidcSignInEnabled })
+    .onConflictDoUpdate({ target: appSettings.id, set: { oidcSignInEnabled } });
+  refresh();
+  return ok();
+}
+
+/** Lets people sign in with GitHub once they've connected it on their Profile. Accounts still start elsewhere. */
 export async function setGitHubSignIn(on: boolean): Promise<ActionResult> {
   await requireAdmin();
   const githubSignInEnabled = z.boolean().parse(on);

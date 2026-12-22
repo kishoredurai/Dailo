@@ -17,7 +17,8 @@ import type { FieldErrors } from "@/lib/action-result";
 import { addAccount } from "@/lib/actions/admin";
 import { MAX_NAME_LENGTH } from "@/lib/profile";
 
-export function AddUserButton() {
+/** `joinWith` is how people get in, such as "Google or Keycloak". */
+export function AddUserButton({ joinWith }: { joinWith: string }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -30,15 +31,15 @@ export function AddUserButton() {
         open={open}
         onOpenChange={setOpen}
         title="Add user"
-        description="They sign in with Google using this email, even while sign-ups are closed."
+        description={`They sign in with ${joinWith} using this email, even while sign-ups are closed.`}
       >
-        <AddUserForm onAdded={() => setOpen(false)} />
+        <AddUserForm joinWith={joinWith} onAdded={() => setOpen(false)} />
       </ResponsiveDialog>
     </>
   );
 }
 
-function AddUserForm({ onAdded }: { onAdded: () => void }) {
+function AddUserForm({ joinWith, onAdded }: { joinWith: string; onAdded: () => void }) {
   const id = useId();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, startTransition] = useTransition();
@@ -60,7 +61,7 @@ function AddUserForm({ onAdded }: { onAdded: () => void }) {
           return;
         }
         toast.success(`Added ${input.name.trim()}`, {
-          description: `They can sign in with Google as ${input.email.trim().toLowerCase()}.`,
+          description: `They can sign in with ${joinWith} as ${input.email.trim().toLowerCase()}.`,
         });
         onAdded();
       } catch {
@@ -89,7 +90,7 @@ function AddUserForm({ onAdded }: { onAdded: () => void }) {
             {error("name") && <FieldError>{error("name")}</FieldError>}
           </Field>
           <Field data-invalid={error("email") ? true : undefined}>
-            <FieldLabel htmlFor={`${id}-email`}>Google email</FieldLabel>
+            <FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
             <Input
               id={`${id}-email`}
               name="email"
@@ -103,7 +104,7 @@ function AddUserForm({ onAdded }: { onAdded: () => void }) {
             {error("email") ? (
               <FieldError>{error("email")}</FieldError>
             ) : (
-              <FieldDescription>The email of the Google account they&apos;ll sign in with.</FieldDescription>
+              <FieldDescription>The email of the {joinWith} account they&apos;ll sign in with.</FieldDescription>
             )}
           </Field>
         </FieldGroup>

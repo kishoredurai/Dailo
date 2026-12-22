@@ -17,11 +17,11 @@ A daily work log for people who juggle several projects. Type what you did, see 
 - **Projects**: colors and archiving. Deleting a project keeps its entries as general work.
 - **Reminders**: a daily push notification, Telegram message or Slack/Discord/webhook post, sent only on days you haven't logged anything.
 - **Backups**: nightly JSON and Markdown copies to GitHub, any S3-compatible bucket, Google Cloud Storage or the server's own bucket, plus a JSON download and restore.
-- **Accounts**: everyone signs in with Google, including the one admin, whose email is set in `.env`. There are no passwords.
+- **Accounts**: everyone signs in with Google, including the one admin, whose email is set in `.env`. Keycloak or any other OpenID Connect provider can be a second way in, working just like Google. There are no passwords.
 - **Profile** (account menu → Profile): your display name, a photo (cropped to a square and scaled down in the browser before upload), your time zone and the accounts you sign in with.
-  - Once the admin turns GitHub sign-in on, connect GitHub to sign in with it too. It never creates an account, so everyone joins with Google first. Disconnecting needs a sign-in from the last 24 hours, and your last Google account stays connected.
+  - Once the admin turns them on, connect the SSO provider (such as Keycloak) or GitHub to sign in with them too. GitHub never creates an account, so people join with Google or the SSO provider first. Disconnecting needs a sign-in from the last 24 hours, and your last Google or SSO login stays connected.
   - Your email is how you sign in, so only the admin can change it. The admin's own email is changed in `.env`.
-- **Users**: the admin adds people by their Google email, changes their name or email, disables or deletes accounts, can close sign-ups and turns GitHub sign-in on or off. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
+- **Users**: the admin adds people by email, changes their name or email, disables or deletes accounts, can close sign-ups and turns sign-in with the SSO provider or GitHub on and off. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
 - **Installable** as an app on phones and desktops (PWA).
 
 ## Tech stack
@@ -32,7 +32,7 @@ A daily work log for people who juggle several projects. Type what you did, see 
 | UI | [Tailwind CSS 4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Radix UI](https://www.radix-ui.com), [Lucide](https://lucide.dev) icons, [Motion](https://motion.dev) animations, [Sonner](https://sonner.emilkowal.ski) toasts, [cmdk](https://cmdk.paco.me) for quick entry and the time zone picker, [Vaul](https://vaul.emilkowal.ski) drawers on phones, [React DayPicker](https://daypicker.dev) and the Geist font |
 | Entry editor | [Tiptap 3](https://tiptap.dev) with its Markdown extension for writing entries, and [marked](https://marked.js.org) for showing them |
 | Data | [PostgreSQL 17](https://www.postgresql.org), [Drizzle ORM](https://orm.drizzle.team) and Drizzle Kit for the schema and migrations, the [postgres.js](https://github.com/porsager/postgres) driver, and [Zod 4](https://zod.dev) for validation |
-| Sign-in | [Better Auth](https://www.better-auth.com): Google and GitHub sign-in, sessions stored in Postgres, and the admin tools |
+| Sign-in | [Better Auth](https://www.better-auth.com): Google, GitHub and OpenID Connect (Keycloak, Authentik and the like) sign-in, sessions stored in Postgres, and the admin tools |
 | Reminders | Web Push with [web-push](https://github.com/web-push-libs/web-push) (VAPID) and a service worker, the Telegram Bot API, and Slack, Discord or any webhook |
 | Backups | [Octokit](https://github.com/octokit/rest.js) for GitHub, the AWS SDK's S3 client for S3, R2 and MinIO, and Google's [Cloud Storage client](https://github.com/googleapis/nodejs-storage). Saved credentials are encrypted with AES-256-GCM from Node's `crypto` |
 | Testing | [Vitest 5](https://vitest.dev) for unit tests and for integration tests against a real Postgres, ESLint 10 with Next.js's rules, and TypeScript's type check |
@@ -80,6 +80,8 @@ Everyone signs in with Google, the admin too, so [set up Google sign-in](#sign-i
 | `CRON_SECRET` | Reminders and nightly backups | Callers of `/api/cron/*` must send `Authorization: Bearer <CRON_SECRET>`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Signing in | Everyone signs in with Google, the admin too. "Continue with Google" appears once both are set. See [Sign in with Google](#sign-in-with-google). |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | "Continue with GitHub" | Optional, set up the same way. The admin then turns GitHub sign-in on in Users, and people connect GitHub on their Profile before they can sign in with it. |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | "Continue with Keycloak" | Optional. Keycloak or any other OpenID Connect provider, which the admin then turns on in Users. It works like Google. See [Keycloak and other OpenID Connect providers](#keycloak-and-other-openid-connect-providers-optional). |
+| `OIDC_NAME` | Optional | What the button, Profile and Users call that provider, such as `Keycloak`. Without it they say SSO. |
 | `TELEGRAM_BOT_TOKEN` | Telegram reminders | Optional. One bot (from [@BotFather](https://t.me/BotFather)) messages everyone; each person adds their own chat ID in Settings. |
 | `BACKUP_GCS_BUCKET`, `BACKUP_GCS_PREFIX` | "This server's bucket" | Optional. A Google Cloud Storage bucket that the server writes with its own Google credentials, each account in its own folder, plus an optional folder for all of them. See [This server's bucket](#this-servers-bucket). |
 | `BACKUP_TRUST_USERS` | Private instances | Optional, off by default. See [Backups](#backups). |
@@ -87,7 +89,7 @@ Everyone signs in with Google, the admin too, so [set up Google sign-in](#sign-i
 
 ## Sign in with Google
 
-Everyone signs in with Google, the admin included, so set it up first. GitHub works the same way and is optional. Each needs an OAuth app at the provider whose callback URL points back to Dailo. The examples use `http://localhost:3000`; replace it with your `APP_URL` everywhere.
+Everyone signs in with Google, the admin included, so set it up first. Keycloak (or another OpenID Connect provider) and GitHub are optional and work the same way. Each needs an OAuth app at the provider whose callback URL points back to Dailo. The examples use `http://localhost:3000`; replace it with your `APP_URL` everywhere.
 
 ### Google
 
@@ -121,6 +123,34 @@ Google only accepts `https` addresses here, apart from `localhost`.
 
 A GitHub OAuth app has a single callback URL, so use a separate app for each address Dailo runs at, such as one for `localhost` and one for production.
 
+### Keycloak and other OpenID Connect providers (optional)
+
+Dailo can also sign people in with your own identity provider: Keycloak, Authentik, Authelia, Zitadel, Okta, Microsoft Entra ID or anything else that speaks OpenID Connect. It uses one at a time; change the variables to switch.
+
+In Keycloak:
+
+1. Pick your realm, open **Clients** and click **Create client**. Keep **OpenID Connect** as the type and enter `dailo` as the **Client ID**.
+2. Turn on **Client authentication** and keep **Standard flow** as the only flow.
+3. Fill in:
+   - **Valid redirect URIs**: `http://localhost:3000/api/auth/callback/oidc`
+   - **Web origins**: `http://localhost:3000`
+4. Save, copy the secret from the **Credentials** tab, and add everything to `.env`:
+   ```bash
+   OIDC_ISSUER="https://keycloak.example.com/realms/myrealm"
+   OIDC_CLIENT_ID="dailo"
+   OIDC_CLIENT_SECRET="…"
+   OIDC_NAME="Keycloak"
+   ```
+
+Other providers work the same way: create a confidential client (often called a web application) with the redirect URI above, and set `OIDC_ISSUER` to the issuer URL, which is the address in front of `/.well-known/openid-configuration`. For Authentik that's `https://authentik.example.com/application/o/<app slug>/`. `OIDC_NAME` is what the button says, as in **Continue with Keycloak**.
+
+Good to know:
+
+- The Dailo server fetches the provider's settings and signing keys from `OIDC_ISSUER`, so it must be able to reach that address. If it can't when the app starts, it tries again at the next sign-in; the app logs say why it failed.
+- Dailo only accepts emails the provider has verified. In Keycloak, turn on **Email verified** for each user, or have people verify their email there.
+- Signing out of Dailo doesn't sign people out of the provider, just as with Google.
+- The provider is trusted like Google: a sign-in whose verified email matches an account signs in to it, the admin's included. Anyone who can give themselves that email at the provider gets in as that person, so only connect a provider whose emails you control.
+
 ### Turn it on
 
 The app reads `.env` when its container starts, so recreate it:
@@ -132,7 +162,11 @@ make prod-up   # production
 
 The sign-in page then shows **Continue with Google**. A first Google sign-in creates an account, unless the admin has closed sign-ups; people the admin added get in either way. If the email already belongs to an account, such as the admin's, the Google login joins it.
 
-GitHub stays off until the admin turns on **Sign in with GitHub** in Users; the switch needs both GitHub values. It never creates an account, and never joins one just because the email matches: people sign in with Google, connect GitHub on their Profile under Connected accounts, and from then on can continue with either. Turning the switch off again stops GitHub sign-ins and new connections; connected accounts stay listed on Profiles, where people can disconnect them.
+The SSO provider stays off until the admin turns on **Sign in with Keycloak** (named after `OIDC_NAME`) in Users; the switch needs the three `OIDC_` values. Then the sign-in page also shows **Continue with Keycloak**, which works like Google: a first sign-in creates an account, unless sign-ups are closed, and a verified email that matches an account signs in to it. People can also connect it on their Profile, whatever email they have there. Turn it on before you ever remove Google's values, or nobody can sign in to do it.
+
+GitHub stays off until the admin turns on **Sign in with GitHub** in Users; the switch needs both GitHub values. It never creates an account, and never joins one just because the email matches: people sign in with Google or the SSO provider, connect GitHub on their Profile under Connected accounts, and from then on can continue with either.
+
+Turning a switch off again stops that provider's sign-ins and new connections; connected accounts stay listed on Profiles, where people can disconnect them.
 
 ## Reminders
 
@@ -190,17 +224,18 @@ Anyone who can read the bucket can read everyone's backups there. People can't d
 
 Dailo has exactly one admin, and `.env` decides who it is:
 
-- `ADMIN_EMAIL` is the admin's email. They sign in with that email's Google account, like everyone else; there are no passwords. `make env` asks for it.
+- `ADMIN_EMAIL` is the admin's email. They sign in with that email's Google account, like everyone else, or with the SSO provider while it's on; there are no passwords. `make env` asks for it.
 - Every time the app starts, it creates the admin account if it doesn't exist, enables it and makes it the only admin. Until the admin first signs in, the account has no Google login; their first Google sign-in with `ADMIN_EMAIL` joins it.
 - Changing `ADMIN_EMAIL` (then `make restart`) moves the admin account, with its entries, to the new email. The accounts that signed in to it before are disconnected and their sessions end, so only the new email's Google account gets in. If someone already signs in with the new email, they become the admin instead and the old admin becomes a regular user.
 
 The admin opens **Users** from the account menu, where they can:
 
-- add people by the email of their Google account. They can sign in with Google right away, even while sign-ups are closed;
-- change someone's name or email. They stay signed in, and their Google sign-in keeps working;
+- add people by the email they sign in with. They can sign in with Google (or the SSO provider, while it's on) right away, even while sign-ups are closed;
+- change someone's name or email. They stay signed in, and the logins they already use keep working;
 - sign someone out everywhere;
 - disable an account, which signs it out and blocks signing in until it's enabled again, or delete it with all its projects and entries;
-- turn off **Anyone can join with Google**. Then only people the admin added get in, and a first Google sign-in from anyone else is turned away. Existing accounts sign in as usual;
+- turn off **Anyone can join with Google** (with the SSO provider on, **Anyone can join with Google or Keycloak**). Then only people the admin added get in, and a first sign-in from anyone else is turned away. Existing accounts sign in as usual;
+- turn **Sign in with Keycloak** on or off. It's off at first and needs the provider set up (see [Keycloak and other OpenID Connect providers](#keycloak-and-other-openid-connect-providers-optional)). While it's on, it works like Google;
 - turn **Sign in with GitHub** on or off. It's off at first and needs GitHub set up (see [GitHub](#github-optional)). While it's on, people connect GitHub on their Profile and can then sign in with it.
 
 The list shows how each person signs in, when they joined and were last active, and their hours this week and overall. Entries stay private: the admin can't open or impersonate other accounts. The admin's own account can't be changed there; that's what their Profile and `.env` are for.
