@@ -11,7 +11,7 @@ export const projectColor = (project: DayLogProject | null) => project?.colorHex
 
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="min-w-0 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+    <div className="min-w-0 rounded-2xl surface p-4 ring-1 ring-foreground/10">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums">{value}</dd>
       {hint && <dd className="truncate text-xs text-muted-foreground">{hint}</dd>}
@@ -31,7 +31,7 @@ export function TimeDistribution({ matrix }: { matrix: TimeMatrix }) {
   const share = (minutes: number) => Math.round((minutes / matrix.totalMinutes) * 100);
 
   return (
-    <section aria-label="Share of time by project" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+    <section aria-label="Share of time by project" className="rounded-2xl surface p-4 ring-1 ring-foreground/10">
       <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted">
         {rows.map((row) => (
           <motion.div

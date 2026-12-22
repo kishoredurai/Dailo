@@ -23,7 +23,7 @@ export function WeekStrip({ selected, today, loggedByDay, hrefFor, onNavigate }:
   const scale = Math.max(FULL_DAY_MINUTES, ...days.map((day) => loggedByDay.get(day) ?? 0));
 
   return (
-    <nav aria-label="Days this week" className="grid grid-cols-7 gap-1 rounded-2xl bg-card p-1.5 ring-1 ring-foreground/10">
+    <nav aria-label="Days this week" className="grid grid-cols-7 gap-1 rounded-2xl surface p-1.5 ring-1 ring-foreground/10">
       {days.map((day) => {
         const active = day === selected;
         const minutes = loggedByDay.get(day) ?? 0;

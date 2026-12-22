@@ -142,7 +142,7 @@ export function PeopleList({ accounts, currentUserId, today, timezone, labels, j
 
   return (
     <>
-      <motion.ul layout className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+      <motion.ul layout className="overflow-hidden rounded-xl surface ring-1 ring-foreground/10">
         <AnimatePresence initial={false}>
           {optimisticAccounts.map((account) => (
             <AccountRow

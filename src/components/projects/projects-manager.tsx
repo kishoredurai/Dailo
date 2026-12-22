@@ -214,7 +214,7 @@ function ProjectCard({ ref, project, onEdit, onToggleArchive, onDelete }: Projec
       exit={{ opacity: 0, scale: 0.96 }}
       transition={spring}
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow hover:shadow-md",
+        "group relative flex flex-col overflow-hidden rounded-xl surface ring-1 ring-foreground/10 transition-shadow hover:shadow-md",
         project.isArchived && "opacity-75",
       )}
     >

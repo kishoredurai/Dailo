@@ -146,6 +146,16 @@
   }
 }
 
+/* A card's background. In the dark theme the page's glow shows through it a little, and its top edge catches the light. */
+@utility surface {
+  background-color: var(--card);
+
+  &:is(.dark *) {
+    background-color: color-mix(in oklch, var(--card) 82%, transparent);
+    background-image: linear-gradient(to bottom, oklch(1 0 0 / 4%), transparent 3rem);
+  }
+}
+
 @keyframes enter-up {
   from {
     opacity: 0;
@@ -339,6 +349,9 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* What cards glow with under the pointer. */
+  --glow: color-mix(in oklch, var(--primary) 40%, transparent);
+  --glow-edge: color-mix(in oklch, var(--primary) 30%, transparent);
   /* The logo's blue, cyan and teal, deepened to read on white. A white shine would wash them out. */
   --wordmark-from: #2241ad;
   --wordmark-via: #1a73c9;
@@ -346,38 +359,41 @@
   --wordmark-shine: #3cc8e0;
 }
 
+/* Midnight: a deep navy tinted with the logo's blue, so the page's glow and the brand colors belong. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
+  --background: oklch(0.165 0.026 265);
+  --foreground: oklch(0.97 0.006 255);
+  --card: oklch(0.212 0.032 265);
+  --card-foreground: oklch(0.97 0.006 255);
+  --popover: oklch(0.225 0.035 265);
+  --popover-foreground: oklch(0.97 0.006 255);
   --primary: oklch(0.56 0.2 263);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.262 0.035 265);
+  --secondary-foreground: oklch(0.97 0.006 255);
+  --muted: oklch(0.262 0.035 265);
+  --muted-foreground: oklch(0.72 0.025 260);
+  --accent: oklch(0.29 0.05 264);
+  --accent-foreground: oklch(0.97 0.006 255);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.68 0.15 250);
+  --border: oklch(0.85 0.05 260 / 11%);
+  --input: oklch(0.85 0.05 260 / 15%);
+  --ring: oklch(0.7 0.15 250);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.508 0.197 264);
+  --sidebar: oklch(0.212 0.032 265);
+  --sidebar-foreground: oklch(0.97 0.006 255);
+  --sidebar-primary: oklch(0.56 0.2 263);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-accent: oklch(0.29 0.05 264);
+  --sidebar-accent-foreground: oklch(0.97 0.006 255);
+  --sidebar-border: oklch(0.85 0.05 260 / 11%);
+  --sidebar-ring: oklch(0.7 0.15 250);
+  --glow: color-mix(in oklch, var(--primary) 75%, transparent);
+  --glow-edge: color-mix(in oklch, var(--primary) 45%, transparent);
   --wordmark-from: #6a93f6;
   --wordmark-via: #38bfe0;
   --wordmark-to: #2fc2ad;

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { DesktopNav, MobileNav } from "@/components/app-nav";
 import { Logo } from "@/components/logo";
+import { PageGlow } from "@/components/motion/aurora-background";
 import { QuickEntryModal } from "@/components/quick-entry-modal";
 import { QuickEntryProvider } from "@/components/quick-entry-provider";
 import { QuickEntryButton } from "@/components/quick-entry-trigger";
@@ -22,8 +23,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <QuickEntryProvider dataPromise={quickEntryData}>
+      <PageGlow />
       <div className="flex flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-lg">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 -bottom-px hidden h-px bg-linear-to-r from-transparent via-primary/50 to-transparent dark:block"
+          />
           <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-6 px-4">
             <Logo />
             <DesktopNav />

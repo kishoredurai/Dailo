@@ -263,7 +263,7 @@ function DayArrow({ date, today, label, onNavigate, children }: DayArrowProps) {
 
 function DaySummaryCard({ summary }: { summary: DaySummary }) {
   return (
-    <section aria-label="Day summary" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+    <section aria-label="Day summary" className="rounded-2xl surface p-4 ring-1 ring-foreground/10">
       <dl className="grid grid-cols-3 gap-3">
         <SummaryStat label="Logged" value={formatDuration(summary.loggedMinutes)} />
         <SummaryStat label="Entries" value={String(summary.entryCount)} />
