@@ -62,7 +62,7 @@ export default function SettingsPage() {
         title="Settings"
         description={
           <>
-            Reminders to log your work and backups of everything you log. Your name, photo, time zone and password are on your{" "}
+            Reminders to log your work and backups of everything you log. Your name, photo, time zone and sign-in accounts are on your{" "}
             <Link href="/profile" className="font-medium text-foreground underline underline-offset-4">
               Profile
             </Link>

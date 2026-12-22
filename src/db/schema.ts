@@ -67,7 +67,7 @@ export const userAvatars = pgTable("user_avatars", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// Better Auth tables. Passwords live in accounts.password (provider "credential").
+// Better Auth tables. Everyone signs in with Google or GitHub, so accounts.password stays empty.
 export const sessions = pgTable(
   "sessions",
   {

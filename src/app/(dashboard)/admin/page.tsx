@@ -36,7 +36,8 @@ async function UsersAdmin() {
             <AlertTriangleIcon />
             <AlertTitle>Google sign-in isn&apos;t set up</AlertTitle>
             <AlertDescription>
-              Only you can sign in until it is. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env, then run make restart.
+              Everyone signs in with Google, you too, so nobody can sign in until it is. Add GOOGLE_CLIENT_ID and
+              GOOGLE_CLIENT_SECRET to .env, then run make restart.
             </AlertDescription>
           </Alert>
         )}

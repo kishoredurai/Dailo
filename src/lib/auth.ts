@@ -1,7 +1,7 @@
 import "server-only";
-import { betterAuth } from "better-auth";
+import { betterAuth, type GenericEndpointContext } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { createAccessControl } from "better-auth/plugins/access";
 import { admin } from "better-auth/plugins/admin";
@@ -9,16 +9,14 @@ import { defaultStatements } from "better-auth/plugins/admin/access";
 import { z } from "zod";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { adminEmail } from "@/lib/admin-config";
-import { ACCOUNT_DISABLED, PASSWORD_ADMIN_ONLY, SIGNUP_CLOSED } from "@/lib/auth-errors";
+import { ACCOUNT_DISABLED, GITHUB_NOT_CONNECTED, SIGNUP_CLOSED } from "@/lib/auth-errors";
 import { getEnabledSocialProviders } from "@/lib/auth-providers";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/dates";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/passwords";
 import { signupsOpen } from "@/lib/signups";
 
 // The ADMIN_EMAIL account is the only admin (see admin-account.ts), so the role can't be given
-// away or passwords set for others. Admins can't impersonate anyone either, so they never see
-// what other people log.
+// away, and nobody has a password to set. Admins can't impersonate anyone either, so they never
+// see what other people log.
 const ac = createAccessControl(defaultStatements);
 const roles = {
   user: ac.newRole({ user: [], session: [] }),
@@ -30,6 +28,14 @@ const roles = {
 
 const signupClosed = () => new APIError("FORBIDDEN", { ...SIGNUP_CLOSED });
 
+/** Whether the request comes with a live session of this user, as when they connect GitHub on their Profile. */
+async function isSignedInAs(ctx: GenericEndpointContext | null | undefined, userId: string) {
+  if (!ctx) return false;
+  const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+  const current = token ? await ctx.context.internalAdapter.findSession(token) : null;
+  return current?.session.userId === userId && current.session.expiresAt > new Date();
+}
+
 function createAuth() {
   const enabled = getEnabledSocialProviders();
 
@@ -38,16 +44,15 @@ function createAuth() {
     baseURL: process.env.APP_URL,
     secret: process.env.AUTH_SECRET,
     database: drizzleAdapter(db, { provider: "pg", schema, usePlural: true }),
-    emailAndPassword: {
-      enabled: true,
-      minPasswordLength: MIN_PASSWORD_LENGTH,
-      maxPasswordLength: MAX_PASSWORD_LENGTH,
-    },
+    // Everyone signs in with Google, the admin too.
+    emailAndPassword: { enabled: false },
     socialProviders: {
       ...(enabled.includes("github") && {
         github: {
           clientId: process.env.GITHUB_CLIENT_ID!,
           clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+          // Accounts start with Google. GitHub only signs in people who connected it on their Profile.
+          disableSignUp: true,
         },
       }),
       ...(enabled.includes("google") && {
@@ -72,8 +77,8 @@ function createAuth() {
         },
       },
     },
-    // Only the admin has a password, and it comes from .env, so nobody signs up or changes one here.
     disabledPaths: [
+      "/sign-in/email",
       "/sign-up/email",
       "/change-password",
       "/request-password-reset",
@@ -81,20 +86,23 @@ function createAuth() {
       "/admin/impersonate-user",
       "/admin/stop-impersonating",
     ],
-    hooks: {
-      // A former admin, or an account from before ADMIN_EMAIL, may still have a password.
-      before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== "/sign-in/email") return;
-        const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
-        if (email !== adminEmail()) throw new APIError("FORBIDDEN", { ...PASSWORD_ADMIN_ONLY });
-      }),
-    },
     databaseHooks: {
       user: {
         create: {
-          // A first Google or GitHub sign-in. The admin can add people even while sign-ups are closed.
+          // A first Google sign-in. The admin can add people even while sign-ups are closed.
           async before(user, ctx) {
             if (ctx?.path !== "/admin/create-user" && !(await signupsOpen())) throw signupClosed();
+          },
+        },
+      },
+      account: {
+        create: {
+          // Better Auth would also join GitHub to the account with the same email at sign-in. Only
+          // connecting it while signed in counts, so every account's first sign-in is with Google.
+          async before(account, ctx) {
+            if (account.providerId === "github" && !(await isSignedInAs(ctx, account.userId))) {
+              throw new APIError("FORBIDDEN", { ...GITHUB_NOT_CONNECTED });
+            }
           },
         },
       },

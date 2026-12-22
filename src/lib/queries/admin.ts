@@ -82,7 +82,7 @@ export async function listAccounts(week: { start: string; end: string }): Promis
     image: row.image,
     isAdmin: isAdminRole(row.role),
     disabled: row.banned,
-    signIn: signIn.get(row.id) ?? { hasPassword: false, providers: [] },
+    signIn: signIn.get(row.id) ?? { providers: [] },
     joinedAt: row.createdAt.toISOString(),
     lastActiveAt: latest(row.lastSeenAt, row.lastEntryAt)?.toISOString() ?? null,
     weekMinutes: row.weekMinutes ?? 0,

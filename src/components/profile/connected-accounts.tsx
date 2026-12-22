@@ -15,8 +15,6 @@ import type { LinkedAccount } from "@/lib/queries/account";
 
 const ICONS: Record<SocialProvider, typeof GitHubIcon> = { github: GitHubIcon, google: GoogleIcon };
 
-const orList = new Intl.ListFormat("en", { type: "disjunction" });
-
 // Better Auth's codes on the way back from GitHub or Google. The URL's error_description isn't shown, since anyone can write it.
 const LINK_ERRORS: Record<string, (label: string) => string> = {
   account_already_linked_to_different_user: (label) => `That ${label} account is already connected to another Dailo account.`,
@@ -28,29 +26,27 @@ export type ProviderStatus = { provider: SocialProvider; accounts: LinkedAccount
 
 type ConnectedAccountsProps = {
   providers: ProviderStatus[];
-  hasPassword: boolean;
   timezone: string;
 };
 
-export function ConnectedAccounts({ providers, hasPassword, timezone }: ConnectedAccountsProps) {
+export function ConnectedAccounts({ providers, timezone }: ConnectedAccountsProps) {
   useLinkResult();
   const linkedCount = providers.reduce((count, status) => count + status.accounts.length, 0);
-  const canDisconnect = hasPassword || linkedCount > 1;
-  const labels = orList.format(providers.map(({ provider }) => SOCIAL_PROVIDER_LABELS[provider]));
+  const googleCount = providers.find((status) => status.provider === "google")?.accounts.length ?? 0;
+  // Same rules as disconnectAccount: something to sign in with is left, and so is a Google account.
+  const canDisconnect = (account: LinkedAccount) => (account.provider === "google" ? googleCount > 1 : linkedCount > 1);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Connected accounts</CardTitle>
-        <CardDescription>
-          {hasPassword ? `Sign in with ${labels} instead of typing your password.` : "The account you sign in to Dailo with."}
-        </CardDescription>
+        <CardDescription>The accounts you sign in to Dailo with.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {providers.flatMap(({ provider, accounts }) =>
           accounts.length > 0
             ? accounts.map((account) => (
-                <LinkedRow key={account.id} account={account} canDisconnect={canDisconnect} timezone={timezone} />
+                <LinkedRow key={account.id} account={account} canDisconnect={canDisconnect(account)} timezone={timezone} />
               ))
             : [<UnlinkedRow key={provider} provider={provider} />],
         )}

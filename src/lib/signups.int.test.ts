@@ -55,9 +55,10 @@ describe("joining Dailo", () => {
     expect((await signInWithGoogle("member@example.test")).data?.user.id).toBe(joined.data?.user.id);
   });
 
-  it("can't happen with an email and password, and nobody can set or reset a password over HTTP", async () => {
+  it("can't happen with an email and password, and nobody signs in with one or sets one over HTTP", async () => {
     const attempts = [
       post("/sign-up/email", { name: "Mallory", email: "mallory@example.test", password: "a long enough password" }),
+      post("/sign-in/email", { email: "admin@example.test", password: "a long enough password" }),
       post("/change-password", { currentPassword: "old password", newPassword: "a long enough password" }),
       post("/request-password-reset", { email: "mallory@example.test" }),
       post("/reset-password", { token: "token", newPassword: "a long enough password" }),

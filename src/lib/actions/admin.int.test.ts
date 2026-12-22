@@ -92,7 +92,7 @@ describe("admin actions", () => {
       status: "FORBIDDEN",
     });
     expect(await userRow(member.id)).toMatchObject({ role: "user" });
-    expect(await getSignInMethods(member.id)).toEqual({ hasPassword: false, providers: [] });
+    expect(await getSignInMethods(member.id)).toEqual({ providers: [] });
   });
 
   it("add people whose first Google sign-in joins their account, even while sign-ups are closed", async () => {
@@ -102,11 +102,11 @@ describe("admin actions", () => {
     expect(await addAccount({ name: "  Ada Lovelace ", email: "Ada@Example.test" })).toEqual(DONE);
     const [ada] = await db.select().from(users).where(eq(users.email, "ada@example.test"));
     expect(ada).toMatchObject({ name: "Ada Lovelace", role: "user", banned: false, emailVerified: true, timezone: "Europe/Berlin" });
-    expect(await getSignInMethods(ada.id)).toEqual({ hasPassword: false, providers: [] });
+    expect(await getSignInMethods(ada.id)).toEqual({ providers: [] });
 
     const signIn = await signInWithGoogle("ada@example.test");
     expect(signIn.data?.user.id).toBe(ada.id);
-    expect(await getSignInMethods(ada.id)).toEqual({ hasPassword: false, providers: ["google"] });
+    expect(await getSignInMethods(ada.id)).toEqual({ providers: ["google"] });
     expect(await userRow(ada.id)).toMatchObject({ name: "Ada Lovelace" });
     await expect(signInWithGoogle("grace@example.test")).rejects.toMatchObject({ body: { code: "SIGNUP_CLOSED" } });
   });

@@ -11,10 +11,13 @@ process.env.VAPID_PRIVATE_KEY ||= "test-vapid-private-key";
 process.env.VAPID_SUBJECT ||= "mailto:test@example.test";
 process.env.AUTH_SECRET ||= "test-auth-secret-".repeat(2);
 process.env.APP_URL ||= "http://localhost:3000";
-// Not taken from the container's .env, which has the real admin.
+// Not taken from the container's .env, which has the real admin and OAuth apps.
 process.env.ADMIN_EMAIL = "admin@example.test";
-delete process.env.ADMIN_PASSWORD_HASH;
 delete process.env.ADMIN_NAME;
+process.env.GOOGLE_CLIENT_ID = "test-google-client-id";
+process.env.GOOGLE_CLIENT_SECRET = "test-google-client-secret";
+process.env.GITHUB_CLIENT_ID = "test-github-client-id";
+process.env.GITHUB_CLIENT_SECRET = "test-github-client-secret";
 const { db } = await import("@/db");
 
 // The real module reads Better Auth cookies from the request; tests pick the user directly.

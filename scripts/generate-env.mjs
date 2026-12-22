@@ -1,14 +1,40 @@
-// Creates .env from .env.example, fills in freshly generated secrets and asks for the admin.
+// Creates .env from .env.example, fills in freshly generated secrets and asks for the admin's email.
 // Usage: node scripts/generate-env.mjs [--force]
 import { createECDH, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { askEmail, askPassword, hashPassword, setEnvValues } from "./admin-credentials.mjs";
+import { stdin, stdout } from "node:process";
+import { createInterface } from "node:readline/promises";
 
 const TARGET = ".env";
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 if (existsSync(TARGET) && !process.argv.includes("--force")) {
   console.error(`${TARGET} already exists. Re-run with --force to overwrite it.`);
   process.exit(1);
+}
+
+/** Sets `KEY="value"` lines in .env content, adding the ones that aren't there yet. */
+function setEnvValues(content, values) {
+  let result = content;
+  for (const [key, value] of Object.entries(values)) {
+    const line = `${key}="${value}"`;
+    const pattern = new RegExp(`^${key}=.*$`, "m");
+    result = pattern.test(result) ? result.replace(pattern, () => line) : `${result.replace(/\n*$/, "\n")}${line}\n`;
+  }
+  return result;
+}
+
+async function askAdminEmail() {
+  const prompt = createInterface({ input: stdin, output: stdout });
+  try {
+    for (;;) {
+      const email = (await prompt.question("Admin email: ")).trim();
+      if (EMAIL.test(email)) return email.toLowerCase();
+      console.error(`"${email}" isn't an email address.`);
+    }
+  } finally {
+    prompt.close();
+  }
 }
 
 // Same key format as `web-push generate-vapid-keys`: P-256, base64url encoded.
@@ -29,12 +55,11 @@ const secrets = {
 
 let content = setEnvValues(readFileSync(".env.example", "utf8"), secrets);
 
-if (process.stdin.isTTY) {
-  console.log("The admin is the only account that signs in with a password; everyone else uses Google.");
-  const email = await askEmail();
-  content = setEnvValues(content, { ADMIN_EMAIL: email, ADMIN_PASSWORD_HASH: await hashPassword(await askPassword()) });
+if (stdin.isTTY) {
+  console.log("The admin signs in with Google like everyone else: enter their Google account's email.");
+  content = setEnvValues(content, { ADMIN_EMAIL: await askAdminEmail() });
 }
 
 writeFileSync(TARGET, content);
 console.log(`Wrote ${TARGET} with fresh secrets.`);
-if (!process.stdin.isTTY) console.log("Set the admin's email and password with: make admin-password");
+if (!stdin.isTTY) console.log("Set ADMIN_EMAIL in .env to the admin's Google account email.");

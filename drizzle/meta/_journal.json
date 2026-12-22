@@ -64,6 +64,13 @@
       "when": 1797272379431,
       "tag": "0008_server_backup_bucket",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797970172684,
+      "tag": "0009_drop_password_logins",
+      "breakpoints": true
     }
   ]
 }

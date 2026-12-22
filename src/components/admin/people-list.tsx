@@ -54,9 +54,10 @@ function applyChange(accounts: ManagedAccount[], change: OptimisticChange) {
 const andList = new Intl.ListFormat("en", { type: "conjunction" });
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function signInLabel({ hasPassword, providers }: SignInMethods) {
-  const methods = [...(hasPassword ? ["Password"] : []), ...providers.map((provider) => SOCIAL_PROVIDER_LABELS[provider])];
-  return methods.length > 0 ? andList.format(methods) : "Hasn't signed in yet";
+function signInLabel({ providers }: SignInMethods) {
+  return providers.length > 0
+    ? andList.format(providers.map((provider) => SOCIAL_PROVIDER_LABELS[provider]))
+    : "Hasn't signed in yet";
 }
 
 /** What changing someone's email means for how they sign in. */

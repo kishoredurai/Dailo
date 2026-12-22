@@ -1,13 +1,11 @@
-import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { accounts, users, workLogs } from "@/db/schema";
+import { sessions, users, workLogs } from "@/db/schema";
 import { syncAdminAccount } from "@/lib/admin-account";
 import { getAuth } from "@/lib/auth";
-import { PASSWORD_ADMIN_ONLY } from "@/lib/auth-errors";
 import { getSignInMethods } from "@/lib/queries/account";
-import { addPasswordLogin, passwordMatches, signInWithGoogle } from "@/test/auth";
+import { signInWithGoogle } from "@/test/auth";
 import * as factories from "@/test/factories";
 
 // ADMIN_EMAIL in the integration test setup.
@@ -22,50 +20,30 @@ async function userRow(userId: string) {
   return user;
 }
 
-function signInWithPassword(email: string, password: string) {
-  return getAuth().api.signInEmail({ body: { email, password } });
-}
-
-async function adminConfig(password: string | null = "admin password", email = EMAIL) {
-  return { email, name: "Kishore", passwordHash: password && (await hashPassword(password)) };
-}
+const adminConfig = (email = EMAIL) => ({ email, name: "Kishore" });
 
 describe("syncAdminAccount", () => {
-  it("creates the admin on a fresh setup, who signs in with the password from .env", async () => {
-    const sync = await syncAdminAccount(await adminConfig());
+  it("creates the admin on a fresh setup, who signs in with that email's Google account", async () => {
+    const sync = await syncAdminAccount(adminConfig());
 
-    expect(sync).toMatchObject({ created: true, movedFrom: null, passwordSet: true, demoted: [] });
+    expect(sync).toEqual({ userId: sync.userId, created: true, movedFrom: null, demoted: [] });
     expect(await userRow(sync.userId)).toMatchObject({ email: EMAIL, name: "Kishore", role: "admin", emailVerified: true });
-    await expect(signInWithPassword(EMAIL, "admin password")).resolves.toMatchObject({ user: { id: sync.userId } });
+    expect((await signInWithGoogle(EMAIL)).data?.user.id).toBe(sync.userId);
   });
 
   it("changes nothing when it runs again", async () => {
-    const config = await adminConfig();
-    const { userId } = await syncAdminAccount(config);
+    const { userId } = await syncAdminAccount(adminConfig());
+    await signInWithGoogle(EMAIL);
 
-    expect(await syncAdminAccount(config)).toEqual({ userId, created: false, movedFrom: null, passwordSet: false, demoted: [] });
+    expect(await syncAdminAccount(adminConfig())).toEqual({ userId, created: false, movedFrom: null, demoted: [] });
     expect(await people()).toEqual([{ email: EMAIL, role: "admin", banned: false }]);
-  });
-
-  it("puts the .env password back when it was changed some other way", async () => {
-    const config = await adminConfig();
-    const { userId } = await syncAdminAccount(config);
-    await db.update(accounts).set({ password: await hashPassword("changed elsewhere") }).where(eq(accounts.userId, userId));
-
-    expect(await syncAdminAccount(config)).toMatchObject({ passwordSet: true });
-    expect(await passwordMatches(userId, "admin password")).toBe(true);
+    expect(await getSignInMethods(userId)).toEqual({ providers: ["google"] });
   });
 
   it("makes an existing account with that email the admin: enabled, and able to join Google to it", async () => {
     const existing = await factories.createUser({ email: EMAIL, banned: true, banReason: "Testing", emailVerified: false });
 
-    expect(await syncAdminAccount(await adminConfig(null))).toEqual({
-      userId: existing.id,
-      created: false,
-      movedFrom: null,
-      passwordSet: false,
-      demoted: [],
-    });
+    expect(await syncAdminAccount(adminConfig())).toEqual({ userId: existing.id, created: false, movedFrom: null, demoted: [] });
     expect(await userRow(existing.id)).toMatchObject({
       name: existing.name,
       role: "admin",
@@ -80,7 +58,7 @@ describe("syncAdminAccount", () => {
     await factories.createUser({ email: "one@example.test", role: "admin" });
     await factories.createUser({ email: "two@example.test", role: "admin" });
 
-    const sync = await syncAdminAccount(await adminConfig());
+    const sync = await syncAdminAccount(adminConfig());
     expect(sync).toMatchObject({ created: true, movedFrom: null });
     expect([...sync.demoted].sort()).toEqual(["one@example.test", "two@example.test"]);
     expect(await people()).toEqual([
@@ -90,40 +68,34 @@ describe("syncAdminAccount", () => {
     ]);
   });
 
-  it("moves the admin account and its entries to a new ADMIN_EMAIL, unless someone already has that email", async () => {
-    const { userId } = await syncAdminAccount(await adminConfig("admin password", "old@example.test"));
+  it("moves the admin account and its entries to a new ADMIN_EMAIL, whose Google account takes over", async () => {
+    const { userId } = await syncAdminAccount(adminConfig("old@example.test"));
     await factories.createWorkLog(userId);
+    await signInWithGoogle("old@example.test");
+    await (await getAuth().$context).internalAdapter.createSession(userId);
 
-    expect(await syncAdminAccount(await adminConfig())).toMatchObject({ userId, created: false, movedFrom: "old@example.test" });
+    expect(await syncAdminAccount(adminConfig())).toEqual({ userId, created: false, movedFrom: "old@example.test", demoted: [] });
     expect(await people()).toEqual([{ email: EMAIL, role: "admin", banned: false }]);
     expect(await db.select({ id: workLogs.id }).from(workLogs).where(eq(workLogs.userId, userId))).toHaveLength(1);
-    await expect(signInWithPassword(EMAIL, "admin password")).resolves.toMatchObject({ user: { id: userId } });
 
+    // The old email's Google account and sessions no longer get in.
+    expect(await getSignInMethods(userId)).toEqual({ providers: [] });
+    expect(await db.select().from(sessions).where(eq(sessions.userId, userId))).toEqual([]);
+    expect((await signInWithGoogle("old@example.test")).data?.user.id).not.toBe(userId);
+    expect((await signInWithGoogle(EMAIL)).data?.user.id).toBe(userId);
+  });
+
+  it("makes someone who already has the new ADMIN_EMAIL the admin instead, and the old admin keeps signing in", async () => {
+    const { userId } = await syncAdminAccount(adminConfig());
+    await signInWithGoogle(EMAIL);
     const member = await factories.createUser({ email: "member@example.test" });
-    expect(await syncAdminAccount(await adminConfig("admin password", "member@example.test"))).toMatchObject({
+
+    expect(await syncAdminAccount(adminConfig("member@example.test"))).toEqual({
       userId: member.id,
+      created: false,
       movedFrom: null,
       demoted: [EMAIL],
     });
-  });
-
-  it("gives the admin no password without ADMIN_PASSWORD_HASH, and keeps one they already have", async () => {
-    const { userId } = await syncAdminAccount(await adminConfig(null));
-    expect(await getSignInMethods(userId)).toEqual({ hasPassword: false, providers: [] });
-
-    await addPasswordLogin(userId, "set before");
-    await syncAdminAccount(await adminConfig(null));
-    expect(await passwordMatches(userId, "set before")).toBe(true);
-  });
-});
-
-describe("signing in with a password", () => {
-  it("only works for ADMIN_EMAIL, so a former admin or an older account continues with Google", async () => {
-    const { userId } = await syncAdminAccount(await adminConfig());
-    const former = await factories.createUser({ email: "former@example.test" });
-    await addPasswordLogin(former.id, "former password");
-
-    await expect(signInWithPassword("Admin@Example.test", "admin password")).resolves.toMatchObject({ user: { id: userId } });
-    await expect(signInWithPassword("former@example.test", "former password")).rejects.toMatchObject({ body: PASSWORD_ADMIN_ONLY });
+    expect(await getSignInMethods(userId)).toEqual({ providers: ["google"] });
   });
 });

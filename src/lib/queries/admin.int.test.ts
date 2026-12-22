@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { accounts, sessions, users } from "@/db/schema";
 import { getAuth } from "@/lib/auth";
 import { listAccounts } from "@/lib/queries/admin";
-import { addPasswordLogin } from "@/test/auth";
 import * as factories from "@/test/factories";
 
 const week = { start: "2026-12-07", end: "2026-12-13" };
@@ -13,8 +12,10 @@ describe("listAccounts", () => {
   it("lists everyone, oldest first, with how much they log but nothing they wrote", async () => {
     const admin = await factories.createUser({ role: "admin" });
     const member = await factories.createUser({ banned: true });
-    await addPasswordLogin(member.id, "a long enough password");
-    await db.insert(accounts).values({ userId: member.id, providerId: "github", accountId: "gh-1" });
+    await db.insert(accounts).values([
+      { userId: member.id, providerId: "google", accountId: "google-1" },
+      { userId: member.id, providerId: "credential", accountId: member.id, password: "left from before" },
+    ]);
     const project = await factories.createProject(member.id);
     await factories.createWorkLog(member.id, { projectId: project.id, workDate: "2026-12-08", durationMinutes: 90 });
     await factories.createWorkLog(member.id, { workDate: "2026-12-01", durationMinutes: 30, content: "Secret plans" });
@@ -25,7 +26,7 @@ describe("listAccounts", () => {
     expect(list[0]).toMatchObject({
       isAdmin: true,
       disabled: false,
-      signIn: { hasPassword: false, providers: [] },
+      signIn: { providers: [] },
       lastActiveAt: null,
       weekMinutes: 0,
       totalMinutes: 0,
@@ -37,7 +38,7 @@ describe("listAccounts", () => {
       email: member.email,
       isAdmin: false,
       disabled: true,
-      signIn: { hasPassword: true, providers: ["github"] },
+      signIn: { providers: ["google"] },
       weekMinutes: 90,
       totalMinutes: 120,
       entryCount: 2,
