@@ -214,9 +214,9 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
                   <button
                     type="button"
                     onClick={() => openQuickEntry({ date })}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                    className="group flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-foreground"
                   >
-                    <PlusIcon className="size-4" />
+                    <PlusIcon className="size-4 transition-transform duration-300 motion-safe:group-hover:rotate-90" />
                     Add to {dayName}
                   </button>
                   {swipeEnabled && (
@@ -263,7 +263,7 @@ function DayArrow({ date, today, label, onNavigate, children }: DayArrowProps) {
 
 function DaySummaryCard({ summary }: { summary: DaySummary }) {
   return (
-    <section aria-label="Day summary" className="rounded-2xl surface p-4 ring-1 ring-foreground/10">
+    <section aria-label="Day summary" className="rounded-2xl surface p-4 ring-1 ring-foreground/10 hover-glow">
       <dl className="grid grid-cols-3 gap-3">
         <SummaryStat label="Logged" value={formatDuration(summary.loggedMinutes)} />
         <SummaryStat label="Entries" value={String(summary.entryCount)} />

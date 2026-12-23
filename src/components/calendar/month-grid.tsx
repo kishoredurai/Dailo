@@ -80,7 +80,7 @@ export function MonthGrid({ calendar, entries, today }: MonthGridProps) {
 
   return (
     <>
-      <div className="hidden overflow-hidden rounded-2xl surface ring-1 ring-foreground/10 md:block">
+      <div className="hidden overflow-hidden rounded-2xl surface ring-1 ring-foreground/10 hover-glow md:block">
         <div aria-hidden className={cn(WEEK_COLUMNS, "border-b text-xs font-medium text-muted-foreground")}>
           {rows[0].days.map((day) => (
             <span key={day.date} className="px-3 py-2.5">
@@ -115,7 +115,7 @@ export function MonthGrid({ calendar, entries, today }: MonthGridProps) {
       </div>
 
       <div className="flex flex-col gap-3 md:hidden">
-        <div className="rounded-2xl surface p-2 ring-1 ring-foreground/10">
+        <div className="rounded-2xl surface p-2 ring-1 ring-foreground/10 hover-glow">
           <div aria-hidden className="grid grid-cols-7 gap-1 pb-1.5 text-center text-[11px] font-medium text-muted-foreground">
             {rows[0].days.map((day) => (
               <span key={day.date}>{formatDateKey(day.date, { weekday: "narrow" })}</span>
@@ -128,12 +128,12 @@ export function MonthGrid({ calendar, entries, today }: MonthGridProps) {
           </div>
         </div>
 
-        <ul aria-label="Weeks" className="divide-y overflow-hidden rounded-2xl surface ring-1 ring-foreground/10">
+        <ul aria-label="Weeks" className="divide-y overflow-hidden rounded-2xl surface ring-1 ring-foreground/10 hover-glow">
           {rows.map((row) => (
             <li key={row.weekStart}>
               <Link
                 href={weekHref(row.weekStart, currentWeekStart)}
-                className="flex items-center gap-2 px-4 py-3 text-sm transition-colors active:bg-muted"
+                className="flex items-center gap-2 px-4 py-3 text-sm transition-colors hover:bg-muted/50 active:bg-muted"
               >
                 <span className="shrink-0 font-medium">Week {row.week}</span>
                 <span className="truncate text-xs text-muted-foreground">{formatWeekRange(row.weekStart)}</span>

@@ -59,7 +59,7 @@ export function WeeklyMatrix({ matrix, entries, today }: WeeklyMatrixProps) {
 
   return (
     <>
-      <div className="hidden overflow-hidden rounded-2xl surface ring-1 ring-foreground/10 md:block">
+      <div className="hidden overflow-hidden rounded-2xl surface ring-1 ring-foreground/10 hover-glow md:block">
         <table className="w-full table-fixed text-sm">
           <colgroup>
             <col className="w-[26%]" />
@@ -94,7 +94,7 @@ export function WeeklyMatrix({ matrix, entries, today }: WeeklyMatrixProps) {
           </thead>
           <tbody>
             {matrix.rows.map((row) => (
-              <tr key={row.key} className="border-b last:border-0">
+              <tr key={row.key} className="border-b transition-colors last:border-0 hover:bg-muted/40">
                 <th scope="row" className="px-4 py-2 text-left font-normal">
                   <span className="flex items-center gap-2">
                     {row.project ? (
@@ -182,7 +182,7 @@ export function WeeklyMatrix({ matrix, entries, today }: WeeklyMatrixProps) {
 
       <ul className="flex flex-col gap-2 md:hidden">
         {matrix.rows.map((row) => (
-          <li key={row.key} className="rounded-2xl surface p-4 ring-1 ring-foreground/10">
+          <li key={row.key} className="rounded-2xl surface p-4 ring-1 ring-foreground/10 hover-glow">
             <div className="flex items-center gap-2">
               {row.project ? (
                 <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: rowColor(row) }} />

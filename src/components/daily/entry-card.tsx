@@ -91,7 +91,7 @@ export function EntryCard({ entry, swipeEnabled, readOnly = false, onEdit, onAdd
         }}
         style={{ x, touchAction: "pan-y" }}
         className={cn(
-          "group relative rounded-2xl surface ring-1 ring-foreground/10 transition-[opacity,box-shadow] hover:shadow-sm",
+          "group relative rounded-2xl surface ring-1 ring-foreground/10 hover-lift",
           entry.pending && "opacity-60",
         )}
       >

@@ -171,7 +171,7 @@ export function PushDevices({ devices, publicKey }: PushDevicesProps) {
             <AlertDescription>Allow notifications for this site in your browser settings, then reload this page.</AlertDescription>
           </Alert>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 transition-colors hover:border-primary/30 hover:bg-muted/30">
             <div className="flex min-w-0 items-center gap-3">
               <span
                 className={
@@ -220,7 +220,7 @@ export function PushDevices({ devices, publicKey }: PushDevicesProps) {
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="flex items-center gap-3 overflow-hidden px-3 py-2.5"
+                    className="flex items-center gap-3 overflow-hidden px-3 py-2.5 transition-colors hover:bg-muted/40"
                   >
                     {isPhone(device.label) ? (
                       <SmartphoneIcon className="size-4 shrink-0 text-muted-foreground" />

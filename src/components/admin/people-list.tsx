@@ -142,7 +142,7 @@ export function PeopleList({ accounts, currentUserId, today, timezone, labels, j
 
   return (
     <>
-      <motion.ul layout className="overflow-hidden rounded-xl surface ring-1 ring-foreground/10">
+      <motion.ul layout className="overflow-hidden rounded-xl surface ring-1 ring-foreground/10 hover-glow">
         <AnimatePresence initial={false}>
           {optimisticAccounts.map((account) => (
             <AccountRow
@@ -222,7 +222,7 @@ function AccountRow({ account, isYou, today, timezone, labels, ...actions }: Acc
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, height: 0 }}
       transition={{ duration: 0.25 }}
-      className="overflow-hidden border-b last:border-b-0"
+      className="overflow-hidden border-b transition-colors last:border-b-0 hover:bg-muted/30"
     >
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <div className={cn("flex min-w-0 items-center gap-3 transition-opacity", account.disabled && "opacity-60")}>

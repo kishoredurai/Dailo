@@ -23,7 +23,7 @@ export function WeekStrip({ selected, today, loggedByDay, hrefFor, onNavigate }:
   const scale = Math.max(FULL_DAY_MINUTES, ...days.map((day) => loggedByDay.get(day) ?? 0));
 
   return (
-    <nav aria-label="Days this week" className="grid grid-cols-7 gap-1 rounded-2xl surface p-1.5 ring-1 ring-foreground/10">
+    <nav aria-label="Days this week" className="grid grid-cols-7 gap-1 rounded-2xl surface p-1.5 ring-1 ring-foreground/10 hover-glow">
       {days.map((day) => {
         const active = day === selected;
         const minutes = loggedByDay.get(day) ?? 0;
@@ -37,12 +37,18 @@ export function WeekStrip({ selected, today, loggedByDay, hrefFor, onNavigate }:
             aria-current={active ? "date" : undefined}
             aria-label={`${label}: ${minutes ? `${formatDuration(minutes)} logged` : "nothing logged"}`}
             className={cn(
-              "relative isolate flex flex-col items-center gap-1 rounded-xl py-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              active ? "text-primary-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+              "relative isolate flex flex-col items-center gap-1 rounded-xl py-2 outline-none transition-[color,background-color,translate] duration-200 focus-visible:ring-2 focus-visible:ring-ring",
+              active
+                ? "text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground motion-safe:hover:-translate-y-0.5",
             )}
           >
             {active && (
-              <motion.span layoutId="week-strip-pill" className="absolute inset-0 -z-10 rounded-xl bg-primary" transition={spring} />
+              <motion.span
+                layoutId="week-strip-pill"
+                className="absolute inset-0 -z-10 rounded-xl bg-primary shadow-md shadow-primary/30"
+                transition={spring}
+              />
             )}
             <span className="text-[10px] font-medium tracking-wide uppercase">{formatDateKey(day, { weekday: "short" })}</span>
             <span className={cn("text-base leading-none font-semibold tabular-nums", day === today && !active && "text-primary")}>

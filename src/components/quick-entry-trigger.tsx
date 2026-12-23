@@ -30,7 +30,7 @@ export function QuickEntryFab() {
       type="button"
       onClick={() => openQuickEntry()}
       aria-label="Log work"
-      className="-mt-5 flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform active:scale-95"
+      className="-mt-5 flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-[scale,box-shadow] duration-200 hover:shadow-primary/50 motion-safe:hover:scale-105 active:scale-95"
     >
       <PlusIcon className="size-6" />
     </button>

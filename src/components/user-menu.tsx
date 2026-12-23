@@ -26,7 +26,12 @@ export function UserMenu({ user }: UserMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="rounded-full hover:ring-2 hover:ring-primary/40 aria-expanded:ring-2 aria-expanded:ring-primary/40"
+          aria-label="Account menu"
+        >
           <UserAvatar name={user.name} image={user.image} />
         </Button>
       </DropdownMenuTrigger>

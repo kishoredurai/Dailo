@@ -26,7 +26,9 @@ export function PeriodSwitch({ active, weekHref, monthHref, children }: PeriodSw
             aria-current={value === active ? "page" : undefined}
             className={cn(
               "rounded-lg py-1.5 text-center transition-colors",
-              value === active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              value === active
+                ? "bg-background text-foreground shadow-sm dark:bg-primary/15 dark:ring-1 dark:ring-primary/25"
+                : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
             )}
           >
             {label}
