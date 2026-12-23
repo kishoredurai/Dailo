@@ -24,7 +24,7 @@ export function WeekStrip({ selected, today, loggedByDay, hrefFor, onNavigate }:
 
   return (
     <nav aria-label="Days this week" className="grid grid-cols-7 gap-1 rounded-2xl surface p-1.5 ring-1 ring-foreground/10 hover-glow">
-      {days.map((day) => {
+      {days.map((day, index) => {
         const active = day === selected;
         const minutes = loggedByDay.get(day) ?? 0;
         const label = formatDateKey(day, { weekday: "long", month: "long", day: "numeric" });
@@ -57,9 +57,9 @@ export function WeekStrip({ selected, today, loggedByDay, hrefFor, onNavigate }:
             <span className="h-1 w-6 overflow-hidden rounded-full bg-current/15">
               <motion.span
                 className="block h-full rounded-full bg-current"
-                initial={false}
+                initial={{ width: 0 }}
                 animate={{ width: `${Math.round((minutes / scale) * 100)}%` }}
-                transition={spring}
+                transition={{ ...spring, delay: 0.15 + index * 0.05 }}
               />
             </span>
           </Link>

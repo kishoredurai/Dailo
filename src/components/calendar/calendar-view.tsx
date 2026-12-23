@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { MonthGrid } from "@/components/calendar/month-grid";
+import { CountUp } from "@/components/motion/count-up";
 import { easeOutExpo } from "@/components/motion/fade-in";
 import { PeriodSwitch } from "@/components/period-switch";
 import { ReportDownload } from "@/components/report-download";
@@ -136,10 +137,12 @@ export function CalendarView({ monthStart, currentMonthStart, today, entries }: 
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Stat label="Logged" value={formatDuration(month.totalMinutes)} />
+                <Stat label="Logged" value={<CountUp value={month.totalMinutes} format="duration" />} />
                 <Stat
                   label="Per active day"
-                  value={activeDays ? formatDuration(Math.round(month.totalMinutes / activeDays)) : "–"}
+                  value={
+                    activeDays ? <CountUp value={Math.round(month.totalMinutes / activeDays)} format="duration" /> : "–"
+                  }
                   hint={`${activeDays} of ${month.days.length} days`}
                 />
                 <Stat
@@ -151,7 +154,7 @@ export function CalendarView({ monthStart, currentMonthStart, today, entries }: 
                   }
                   hint={month.dayTotals[busiest] ? formatDuration(month.dayTotals[busiest]) : undefined}
                 />
-                <Stat label="Entries" value={String(month.entryCount)} hint={projectCountLabel(month)} />
+                <Stat label="Entries" value={<CountUp value={month.entryCount} />} hint={projectCountLabel(month)} />
               </dl>
               <TimeDistribution matrix={month} />
             </>

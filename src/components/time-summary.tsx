@@ -9,7 +9,7 @@ const spring = { type: "spring", bounce: 0.15, duration: 0.6 } as const;
 
 export const projectColor = (project: DayLogProject | null) => project?.colorHex ?? "var(--muted-foreground)";
 
-export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return (
     <div className="min-w-0 rounded-2xl surface p-4 ring-1 ring-foreground/10 hover-glow">
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -33,14 +33,14 @@ export function TimeDistribution({ matrix }: { matrix: TimeMatrix }) {
   return (
     <section aria-label="Share of time by project" className="rounded-2xl surface p-4 ring-1 ring-foreground/10 hover-glow">
       <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted">
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <motion.div
             key={row.key}
             className="h-full"
             style={{ backgroundColor: projectColor(row.project) }}
             initial={{ width: 0 }}
             animate={{ width: `${(row.totalMinutes / matrix.totalMinutes) * 100}%` }}
-            transition={spring}
+            transition={{ ...spring, delay: 0.1 + index * 0.08 }}
           />
         ))}
       </div>

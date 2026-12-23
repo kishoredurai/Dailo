@@ -197,6 +197,67 @@
   }
 }
 
+/* Loading placeholders: a soft band of light sweeps across them. */
+@utility shimmer {
+  position: relative;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    translate: -100% 0;
+    background-image: linear-gradient(90deg, transparent, oklch(1 0 0 / 55%), transparent);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: shimmer 1.6s ease-in-out infinite;
+    }
+  }
+
+  &:is(.dark *)::after {
+    background-image: linear-gradient(90deg, transparent, oklch(1 0 0 / 6%), transparent);
+  }
+}
+
+/*
+ * Pieces of the empty-state illustrations. Strokes draw themselves (give the path pathLength={1}), shapes grow up
+ * from their base or pop in, and sparkles twinkle. --delay staggers them; with reduced motion everything sits still.
+ */
+@utility animate-art-draw {
+  stroke-dasharray: 1 2;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: logo-draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) var(--delay, 0s) both;
+  }
+}
+
+@utility animate-art-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: art-grow 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay, 0s) both;
+  }
+}
+
+@utility animate-art-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: art-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay, 0s) both;
+  }
+}
+
+@utility animate-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: twinkle 2.8s ease-in-out var(--delay, 0s) infinite both;
+  }
+}
+
 @keyframes enter-up {
   from {
     opacity: 0;
@@ -330,6 +391,37 @@
 @keyframes progress {
   from {
     transform: scaleX(0);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    translate: 100% 0;
+  }
+}
+
+@keyframes art-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes art-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(90deg);
   }
 }
 

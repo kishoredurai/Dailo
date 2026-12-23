@@ -5,13 +5,13 @@ import {
   ArchiveRestoreIcon,
   ChevronDownIcon,
   EllipsisIcon,
-  FolderKanbanIcon,
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { FoldersArt } from "@/components/motion/empty-art";
 import { NewProjectButton } from "@/components/projects/new-project-button";
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
 import {
@@ -104,8 +104,8 @@ export function ProjectsManager({ projects }: { projects: ProjectWithStats[] }) 
     return (
       <Empty className="border py-16">
         <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <FolderKanbanIcon />
+          <EmptyMedia>
+            <FoldersArt />
           </EmptyMedia>
           <EmptyTitle>No projects yet</EmptyTitle>
           <EmptyDescription>

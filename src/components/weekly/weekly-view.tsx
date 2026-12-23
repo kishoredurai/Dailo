@@ -1,10 +1,12 @@
 "use client";
 
-import { CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { CountUp } from "@/components/motion/count-up";
+import { ChartArt } from "@/components/motion/empty-art";
 import { easeOutExpo } from "@/components/motion/fade-in";
 import { useQuickEntry } from "@/components/quick-entry-provider";
 import { Button } from "@/components/ui/button";
@@ -139,8 +141,8 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
           {matrix.entryCount === 0 ? (
             <Empty className="rounded-2xl border border-dashed py-14">
               <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <CalendarRangeIcon />
+                <EmptyMedia>
+                  <ChartArt />
                 </EmptyMedia>
                 <EmptyTitle>Nothing logged this week</EmptyTitle>
                 <EmptyDescription>
@@ -161,10 +163,12 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Stat label="Logged" value={formatDuration(matrix.totalMinutes)} />
+                <Stat label="Logged" value={<CountUp value={matrix.totalMinutes} format="duration" />} />
                 <Stat
                   label="Per active day"
-                  value={activeDays ? formatDuration(Math.round(matrix.totalMinutes / activeDays)) : "–"}
+                  value={
+                    activeDays ? <CountUp value={Math.round(matrix.totalMinutes / activeDays)} format="duration" /> : "–"
+                  }
                   hint={`${activeDays} of 7 days`}
                 />
                 <Stat
@@ -172,7 +176,7 @@ export function WeeklyView({ weekStart, currentWeekStart, today, matrix, entries
                   value={matrix.dayTotals[busiest] ? formatDateKey(matrix.days[busiest], { weekday: "long" }) : "–"}
                   hint={matrix.dayTotals[busiest] ? formatDuration(matrix.dayTotals[busiest]) : undefined}
                 />
-                <Stat label="Entries" value={String(matrix.entryCount)} hint={projectCountLabel(matrix)} />
+                <Stat label="Entries" value={<CountUp value={matrix.entryCount} />} hint={projectCountLabel(matrix)} />
               </dl>
 
               <TimeDistribution matrix={matrix} />

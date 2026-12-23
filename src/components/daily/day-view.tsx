@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, LockIcon, PlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PlusIcon } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,8 @@ import { useEffect, useOptimistic, useRef, useState } from "react";
 import { EntryCard, type ViewLog } from "@/components/daily/entry-card";
 import { WeekStrip } from "@/components/daily/week-strip";
 import { deleteEntry } from "@/components/entries/entry-actions";
+import { CountUp } from "@/components/motion/count-up";
+import { JournalArt } from "@/components/motion/empty-art";
 import { easeOutExpo } from "@/components/motion/fade-in";
 import { type EntryChange, useQuickEntry } from "@/components/quick-entry-provider";
 import { Button } from "@/components/ui/button";
@@ -15,7 +17,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { useArrowNavigation } from "@/hooks/use-arrow-navigation";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { addDays, formatDateKey, relativeDayLabel } from "@/lib/dates";
-import { formatDuration } from "@/lib/duration";
 import { isPlainClick } from "@/lib/events";
 import type { DayTotal } from "@/lib/queries/work-logs";
 import { dayHref } from "@/lib/routes";
@@ -158,8 +159,8 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
           {summary.entryCount === 0 ? (
             <Empty className="rounded-2xl border border-dashed py-14">
               <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ClipboardListIcon />
+                <EmptyMedia>
+                  <JournalArt />
                 </EmptyMedia>
                 <EmptyTitle>
                   {date === today ? "Nothing logged yet today" : `Nothing logged for ${formatDateKey(date, { weekday: "long" })}`}
@@ -265,11 +266,11 @@ function DaySummaryCard({ summary }: { summary: DaySummary }) {
   return (
     <section aria-label="Day summary" className="rounded-2xl surface p-4 ring-1 ring-foreground/10 hover-glow">
       <dl className="grid grid-cols-3 gap-3">
-        <SummaryStat label="Logged" value={formatDuration(summary.loggedMinutes)} />
-        <SummaryStat label="Entries" value={String(summary.entryCount)} />
+        <SummaryStat label="Logged" value={<CountUp value={summary.loggedMinutes} format="duration" />} />
+        <SummaryStat label="Entries" value={<CountUp value={summary.entryCount} />} />
         <SummaryStat
           label="Blockers"
-          value={String(summary.blockerCount)}
+          value={<CountUp value={summary.blockerCount} />}
           className={summary.blockerCount > 0 ? "text-destructive" : "text-muted-foreground"}
         />
       </dl>
@@ -277,7 +278,7 @@ function DaySummaryCard({ summary }: { summary: DaySummary }) {
   );
 }
 
-function SummaryStat({ label, value, className }: { label: string; value: string; className?: string }) {
+function SummaryStat({ label, value, className }: { label: string; value: React.ReactNode; className?: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
