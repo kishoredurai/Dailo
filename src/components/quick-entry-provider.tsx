@@ -2,29 +2,68 @@
 
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { QuickEntryData } from "@/lib/queries/quick-entry";
-import type { DayLog } from "@/lib/work-logs";
+import type { DayLog, DayLogProject } from "@/lib/work-logs";
 
 /** A change shown immediately while the server saves it: an entry added or replaced, or one removed. */
 export type EntryChange = { type: "upsert"; entry: DayLog } | { type: "remove"; id: string };
 
-type LogOptions = { text?: string; date?: string; projectId?: string | null };
+/**
+ * `project` is shown even when it isn't an active project. `replaces` is a change kept on
+ * this device that the server turned down, which goes once this one is saved.
+ */
+type LogOptions = {
+  text?: string;
+  date?: string;
+  projectId?: string | null;
+  project?: DayLogProject | null;
+  durationMinutes?: number;
+  replaces?: string;
+};
+
+type EditDraft = {
+  content?: string;
+  durationMinutes?: number;
+  workDate?: string;
+  project?: DayLogProject | null;
+  replaces?: string;
+};
 
 /** What the composer opens with: new work to log, or an existing entry to edit. */
 export type ComposerTarget =
-  | { mode: "log"; text: string; date: string | null; projectId: string | null | undefined }
-  | { mode: "edit"; entry: DayLog; content: string; durationMinutes: number };
+  | {
+      mode: "log";
+      text: string;
+      date: string | null;
+      projectId: string | null | undefined;
+      project?: DayLogProject | null;
+      durationMinutes?: number;
+      replaces?: string;
+    }
+  | {
+      mode: "edit";
+      entry: DayLog;
+      content: string;
+      durationMinutes: number;
+      workDate?: string;
+      project?: DayLogProject | null;
+      replaces?: string;
+    };
+
+/** The day the current page is showing, with its saved entries. */
+type ViewedDay = { date: string; logs: DayLog[] };
 
 type QuickEntryContextValue = {
   open: boolean;
   setOpen: (open: boolean) => void;
   openQuickEntry: (options?: LogOptions) => void;
-  /** Opens an entry for editing, optionally with unsaved text or time already in it. */
-  openEntryEditor: (entry: DayLog, draft?: { content?: string; durationMinutes?: number }) => void;
+  /** Opens an entry for editing, optionally with unsaved changes already in it. */
+  openEntryEditor: (entry: DayLog, draft?: EditDraft) => void;
   session: number;
   target: ComposerTarget;
   dataPromise: Promise<QuickEntryData>;
-  /** The day the current page is showing; new entries default to it. */
-  setViewedDate: (date: string | null) => void;
+  /** New entries default to the viewed day, and offline the composer falls back on its entries. */
+  setViewedDay: (day: ViewedDay | null) => void;
+  viewedDay: () => ViewedDay | null;
   /** Lets the visible day list show changes before the server confirms them. */
   registerOptimisticHandler: (handler: (changes: EntryChange[]) => void) => () => void;
   emitOptimistic: (changes: EntryChange[]) => void;
@@ -47,7 +86,7 @@ export function QuickEntryProvider({
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState(0);
   const [target, setTarget] = useState<ComposerTarget>({ mode: "log", text: "", date: null, projectId: undefined });
-  const viewedDateRef = useRef<string | null>(null);
+  const viewedDayRef = useRef<ViewedDay | null>(null);
   const optimisticHandlerRef = useRef<((changes: EntryChange[]) => void) | null>(null);
   const openRef = useRef(open);
 
@@ -71,23 +110,19 @@ export function QuickEntryProvider({
   }, []);
 
   const openQuickEntry = useCallback(
-    (options: LogOptions = {}) =>
-      show({
-        mode: "log",
-        text: options.text ?? "",
-        date: options.date ?? viewedDateRef.current,
-        projectId: options.projectId,
-      }),
+    ({ text = "", date, projectId, ...options }: LogOptions = {}) =>
+      show({ mode: "log", text, date: date ?? viewedDayRef.current?.date ?? null, projectId, ...options }),
     [show],
   );
 
   const openEntryEditor = useCallback(
-    (entry: DayLog, draft: { content?: string; durationMinutes?: number } = {}) =>
+    (entry: DayLog, { content, durationMinutes, ...draft }: EditDraft = {}) =>
       show({
         mode: "edit",
         entry,
-        content: draft.content ?? entry.content,
-        durationMinutes: draft.durationMinutes ?? entry.durationMinutes,
+        content: content ?? entry.content,
+        durationMinutes: durationMinutes ?? entry.durationMinutes,
+        ...draft,
       }),
     [show],
   );
@@ -103,9 +138,11 @@ export function QuickEntryProvider({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [openQuickEntry]);
 
-  const setViewedDate = useCallback((date: string | null) => {
-    viewedDateRef.current = date;
+  const setViewedDay = useCallback((day: ViewedDay | null) => {
+    viewedDayRef.current = day;
   }, []);
+
+  const viewedDay = useCallback(() => viewedDayRef.current, []);
 
   const registerOptimisticHandler = useCallback((handler: (changes: EntryChange[]) => void) => {
     optimisticHandlerRef.current = handler;
@@ -125,7 +162,8 @@ export function QuickEntryProvider({
       session,
       target,
       dataPromise,
-      setViewedDate,
+      setViewedDay,
+      viewedDay,
       registerOptimisticHandler,
       emitOptimistic,
     }),
@@ -136,7 +174,8 @@ export function QuickEntryProvider({
       session,
       target,
       dataPromise,
-      setViewedDate,
+      setViewedDay,
+      viewedDay,
       registerOptimisticHandler,
       emitOptimistic,
     ],

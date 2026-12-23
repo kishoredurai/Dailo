@@ -9,6 +9,7 @@ import { deleteEntry } from "@/components/entries/entry-actions";
 import { EntryContent } from "@/components/entries/entry-content";
 import type { EntryEditorHandle } from "@/components/entries/entry-editor";
 import { type EntryChange, useQuickEntry } from "@/components/quick-entry-provider";
+import { toastKept, useOutbox } from "@/components/sync/outbox-provider";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -22,6 +23,7 @@ import { daysBetween, formatDateKey, relativeDayLabel, todayKey } from "@/lib/da
 import { formatDuration, formatHours, MAX_DURATION_MINUTES } from "@/lib/duration";
 import { appendContent, ENTRY_CONTENT_MAX, normalizeContent } from "@/lib/entry-content";
 import { randomId } from "@/lib/ids";
+import { entryState, type NewChange, withPending } from "@/lib/outbox";
 import { projectSlug } from "@/lib/projects";
 import { parseDuration } from "@/lib/quick-entry";
 import { cn } from "@/lib/utils";
@@ -111,36 +113,50 @@ function EntryComposer({
   onClose: () => void;
   escapeHandlerRef: React.RefObject<() => boolean>;
 }) {
-  const { dataPromise, target, emitOptimistic, openQuickEntry, openEntryEditor } = useQuickEntry();
+  const { dataPromise, target, emitOptimistic, openQuickEntry, openEntryEditor, viewedDay } = useQuickEntry();
+  const outbox = useOutbox();
   const { timezone, projects: activeProjects } = use(dataPromise);
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
   const editorRef = useRef<EntryEditorHandle>(null);
   const editing = target.mode === "edit" ? target.entry : null;
+  // A change kept on this device that the server turned down, which this save takes the place of.
+  const replaces = target.replaces;
 
-  // An entry on an archived project keeps that project while it's being edited.
+  // An entry on an archived project keeps that project while it's being edited, as does work brought back to fix.
   const projects = useMemo<DayLogProject[]>(() => {
-    const own = editing?.project;
-    return own && !activeProjects.some((project) => project.id === own.id) ? [...activeProjects, own] : activeProjects;
-  }, [activeProjects, editing]);
+    const extra = new Map<string, DayLogProject>();
+    for (const project of [editing?.project, target.project]) {
+      if (project && !activeProjects.some((active) => active.id === project.id)) extra.set(project.id, project);
+    }
+    return extra.size > 0 ? [...activeProjects, ...extra.values()] : activeProjects;
+  }, [activeProjects, editing, target.project]);
 
   const [today] = useState(() => todayKey(timezone));
   const editable = editWindow(today);
-  // Opened from a day that's read-only, new work goes on today instead.
+  // Opened from a day that's read-only, new work goes on today instead, and a move to one stays put.
   const [date, setDate] = useState(() => {
-    if (target.mode === "edit") return target.entry.workDate;
+    if (target.mode === "edit") {
+      return target.workDate && isEditableDate(target.workDate, today) ? target.workDate : target.entry.workDate;
+    }
     return target.date && isEditableDate(target.date, today) ? target.date : today;
   });
-  const [projectId, setProjectId] = useState<string | null>(() =>
-    target.mode === "edit" ? (target.entry.project?.id ?? null) : (target.projectId ?? null),
-  );
+  const [projectId, setProjectId] = useState<string | null>(() => {
+    if (target.mode === "log") return target.projectId ?? null;
+    return target.project !== undefined ? (target.project?.id ?? null) : (target.entry.project?.id ?? null);
+  });
   // When logging, the time this save adds; when editing, the entry's total.
-  const [minutes, setMinutes] = useState(target.mode === "edit" ? target.durationMinutes : 0);
+  const [minutes, setMinutes] = useState(target.durationMinutes ?? 0);
   // Until the hours are set, they follow the suggestion for the chosen project.
-  const [timeSet, setTimeSet] = useState(target.mode === "edit");
+  const [timeSet, setTimeSet] = useState(target.durationMinutes !== undefined);
   const [error, setError] = useState<string | null>(null);
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DayLog[]>>({});
 
-  const dayEntries = entriesByDate[date];
+  const savedEntries = entriesByDate[date];
+  // What the day will hold once the changes kept on this device are synced.
+  const dayEntries = useMemo(
+    () => savedEntries && withPending(savedEntries, outbox.changes, date),
+    [savedEntries, outbox.changes, date],
+  );
   const slotEntry = dayEntries?.find((entry) => inSlot(entry, projectId) && entry.id !== editing?.id) ?? null;
   const project = projects.find((candidate) => candidate.id === projectId) ?? null;
   const projectName = project?.name ?? "General";
@@ -166,12 +182,16 @@ function EntryComposer({
       (entries) => {
         if (!cancelled) setEntriesByDate((current) => ({ ...current, [date]: entries }));
       },
-      () => {},
+      () => {
+        // Offline, the page behind the composer still knows the day it shows.
+        const viewed = viewedDay();
+        if (!cancelled && viewed?.date === date) setEntriesByDate((current) => ({ ...current, [date]: viewed.logs }));
+      },
     );
     return () => {
       cancelled = true;
     };
-  }, [date, entriesByDate]);
+  }, [date, entriesByDate, viewedDay]);
 
   function showError(message: string) {
     setError(message);
@@ -214,9 +234,10 @@ function EntryComposer({
 
     const entryProject = projects.find((candidate) => candidate.id === draft.projectId) ?? null;
     const name = entryProject?.name ?? "General";
+    const title = existing ? `Added to ${name}` : `Logged to ${name}`;
     const clientId = randomId();
     const optimistic: DayLog = existing
-      ? { ...existing, content, durationMinutes: total }
+      ? { id: existing.id, ...entryState(existing), content, durationMinutes: total }
       : { id: clientId, content, durationMinutes: total, workDate: date, project: entryProject };
     const description = [
       draft.minutes ? `+${formatDuration(draft.minutes)}` : null,
@@ -225,33 +246,75 @@ function EntryComposer({
     ]
       .filter(Boolean)
       .join(" · ");
-
-    startTransition(async () => {
-      emitOptimistic([{ type: "upsert", entry: optimistic }]);
-      const input = { content: draft.content, projectId: draft.projectId, durationMinutes: draft.minutes, workDate: date };
-      const result = await logWork(input, clientId).catch(() => null);
-      if (!result?.ok) {
-        toast.error(result?.error ?? "Couldn't save your entry.", {
-          action: { label: "Edit", onClick: () => openQuickEntry({ text: draft.content, date, projectId: draft.projectId }) },
-        });
-        return;
-      }
-      const { id, previous, next } = result.data;
-      toast.success(previous ? `Added to ${name}` : `Logged to ${name}`, {
-        description: description || undefined,
+    const input = { content: draft.content, projectId: draft.projectId, durationMinutes: draft.minutes, workDate: date };
+    const change: NewChange = {
+      id: clientId,
+      kind: "add",
+      entryId: clientId,
+      into: existing?.id,
+      workDate: date,
+      project: entryProject,
+      content: draft.content,
+      durationMinutes: draft.minutes,
+    };
+    const showFailure = (message: string) =>
+      toast.error(message, {
         action: {
-          label: "Undo",
+          label: "Edit",
           onClick: () =>
-            startTransition(async () => {
-              const undone = await undoLogWork(id, { previous, next }).catch(() => null);
-              if (!undone?.ok) toast.error(undone?.error ?? "Couldn't undo that.");
-            }),
+            openQuickEntry({ text: draft.content, date, projectId: draft.projectId, durationMinutes: draft.minutes, replaces }),
         },
       });
-    });
+    /** Keeps the work on this device until it can be synced. */
+    const keep = (maybeSent = false) => {
+      if (replaces) outbox.discard(replaces);
+      if (!outbox.queue({ ...change, sent: maybeSent })) return false;
+      toastKept(outbox, title, () => outbox.undo(clientId));
+      return true;
+    };
+
+    const queued = outbox.shouldQueue();
+    if (queued) {
+      if (!keep()) return showError("Couldn't keep your entry on this device. Try again.");
+    } else {
+      const before = savedEntries;
+      startTransition(async () => {
+        emitOptimistic([{ type: "upsert", entry: optimistic }]);
+        const sent = await outbox.send(() => logWork(input, clientId, clientId));
+        if (!sent.reached) {
+          // The composer's copy of the day showed this save; the kept change shows it from now on.
+          setEntriesByDate((current) => {
+            const next = { ...current };
+            if (before) next[date] = before;
+            else delete next[date];
+            return next;
+          });
+          if (!keep(sent.maybeSent)) showFailure("Couldn't save your entry.");
+          return;
+        }
+        const result = sent.result;
+        if (!result.ok) {
+          showFailure(result.error ?? "Couldn't save your entry.");
+          return;
+        }
+        if (replaces) outbox.discard(replaces);
+        const { id, previous, next } = result.data;
+        toast.success(previous ? `Added to ${name}` : `Logged to ${name}`, {
+          description: description || undefined,
+          action: {
+            label: "Undo",
+            onClick: () =>
+              startTransition(async () => {
+                const undone = await undoLogWork(id, { previous, next }).catch(() => null);
+                if (!undone?.ok) toast.error(undone?.error ?? "Couldn't undo that.");
+              }),
+          },
+        });
+      });
+    }
 
     if (!keepOpen) return onClose();
-    setEntriesByDate((current) => ({ ...current, [date]: withEntry(current[date] ?? [], optimistic) }));
+    if (!queued) setEntriesByDate((current) => ({ ...current, [date]: withEntry(current[date] ?? [], optimistic) }));
     editorRef.current?.setContent("");
     setProjectId(null);
     setMinutes(0);
@@ -283,19 +346,53 @@ function EntryComposer({
       ];
     }
 
+    const input = { content: draft.content, projectId: draft.projectId, durationMinutes: draft.minutes, workDate: date };
+    const changeId = randomId();
+    const change: NewChange = {
+      id: changeId,
+      kind: "edit",
+      entryId: entry.id,
+      base: entryState(entry),
+      next: { content: draft.content, durationMinutes: draft.minutes, workDate: date, project: entryProject },
+    };
+    const title = occupant
+      ? `Merged into your ${name} entry`
+      : date !== entry.workDate
+        ? `Moved to ${relativeDayLabel(date, today)}`
+        : "Entry saved";
+    const showFailure = (message: string) =>
+      toast.error(message, {
+        action: {
+          label: "Edit",
+          onClick: () =>
+            openEntryEditor(entry, { content: draft.content, durationMinutes: draft.minutes, workDate: date, project: entryProject, replaces }),
+        },
+      });
+    const keep = (maybeSent = false) => {
+      if (replaces) outbox.discard(replaces);
+      if (!outbox.queue({ ...change, sent: maybeSent })) return false;
+      toastKept(outbox, title, () => outbox.undo(changeId));
+      return true;
+    };
+
+    if (outbox.shouldQueue()) {
+      if (!keep()) return showError("Couldn't keep the entry on this device. Try again.");
+      return onClose();
+    }
+
     startTransition(async () => {
       emitOptimistic(changes);
-      const input = { content: draft.content, projectId: draft.projectId, durationMinutes: draft.minutes, workDate: date };
-      const result = await updateWorkLog(entry.id, input).catch(() => null);
-      if (!result?.ok) {
-        toast.error(result?.error ?? "Couldn't save the entry.", {
-          action: {
-            label: "Edit",
-            onClick: () => openEntryEditor(entry, { content: draft.content, durationMinutes: draft.minutes }),
-          },
-        });
+      const sent = await outbox.send(() => updateWorkLog(entry.id, input, changeId));
+      if (!sent.reached) {
+        if (!keep(sent.maybeSent)) showFailure("Couldn't save the entry.");
         return;
       }
+      const result = sent.result;
+      if (!result.ok) {
+        showFailure(result.error ?? "Couldn't save the entry.");
+        return;
+      }
+      if (replaces) outbox.discard(replaces);
       if (result.data.merged) toast.success(`Merged into your ${name} entry`, { description: relativeDayLabel(date, today) });
       else if (date !== entry.workDate) toast.success(`Moved to ${relativeDayLabel(date, today)}`);
       else toast.success("Entry saved");
@@ -313,7 +410,7 @@ function EntryComposer({
   }
 
   function remove(entry: DayLog) {
-    deleteEntry(entry, emitOptimistic);
+    deleteEntry(entry, emitOptimistic, outbox);
     onClose();
   }
 

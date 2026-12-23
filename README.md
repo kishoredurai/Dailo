@@ -10,6 +10,9 @@ A daily work log for people who juggle several projects. Type what you did, see 
   - `#hours` adds time from the text: `#5`, `#0.5`, `#1.5h`, or `#45m`, `#1h30m`, `#1:30`. Numbers over 24 stay in the text, so `#123` is left alone.
   - `#blocker` or `#note` anywhere in a line marks that line. While typing it's highlighted; once saved, the entry shows its text first, then its blockers under a **Blockers** heading and its notes under a **Notes** heading (exports use the same layout). The toolbar has buttons for both, plus lists, bold and italic; typing `- ` or `1. ` starts a list.
   - Logging to a project that already has an entry that day adds to that entry.
+- **Offline changes**: work logged, edited or deleted while offline, or while Dailo can't be reached, is kept on the device (even if you close the tab) and synced on its own once Dailo is reachable again with the app open. Waiting entries are marked "Waiting to sync", and the header shows what's still to go.
+  - Nothing is overwritten: if an entry was changed or deleted on another device in the meantime, you see both versions and pick the one to keep. A change that can't be saved, such as one to a day that has left the 14-day window, stays listed to edit or discard.
+  - Signing out with changes still waiting asks first, since it deletes them from the device. Opening Dailo or switching pages still needs a connection.
 - **Reports**, with a Week / Month switch:
   - **Week**: a project-by-day matrix with totals, copied or downloaded as Markdown with the week's blockers and notes listed first. Click any logged time, a project's total or a day's total to read the entries behind it and jump to the day or edit them.
   - **Month**: the month at a glance, with each day's time split by project, week totals and the month's share per project. Click a day to read its entries. Weeks are numbered from 1 in every month; a week that runs into the next month is Week 1 of that month.
@@ -315,7 +318,7 @@ src/
 ├── app/
 │   ├── (auth)/              sign-in page
 │   ├── (dashboard)/         Today, Reports (weekly, calendar), Projects, Settings, Profile, Users
-│   └── api/                 auth, avatars, backup (trigger, export), cron (reminders, backup), health probes, reports (export)
+│   └── api/                 auth, avatars, backup (trigger, export), cron (reminders, backup), health probes, reports (export), sync (offline changes)
 ├── components/              UI, grouped by page; components/ui holds shadcn/ui
 ├── db/                      Drizzle schema and connection
 ├── instrumentation.ts       sets up the admin from .env when the server starts
@@ -323,6 +326,7 @@ src/
     ├── actions/             Server Actions
     ├── queries/             reads used by pages
     ├── backup/              exporter, restore and the GitHub, S3 and GCS (incl. the server's bucket) providers
+    ├── outbox.ts            changes kept on the device until they sync
     ├── crypto.ts            AES-256-GCM credential vault
     └── push.ts, alerts.ts   Web Push, Telegram and webhooks
 .github/workflows/ci.yml     tests, then builds the image and pushes it to GHCR

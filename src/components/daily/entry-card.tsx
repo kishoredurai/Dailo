@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  CloudAlertIcon,
+  CloudUploadIcon,
   EllipsisIcon,
   InboxIcon,
   LockIcon,
@@ -9,6 +11,7 @@ import {
   PlusIcon,
   StickyNoteIcon,
   Trash2Icon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { EntryContent } from "@/components/entries/entry-content";
@@ -23,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatDuration } from "@/lib/duration";
 import { countTags } from "@/lib/entry-content";
+import type { SyncMark } from "@/lib/outbox";
 import { cn } from "@/lib/utils";
 import { type DayLog, READ_ONLY_ENTRIES } from "@/lib/work-logs";
 
@@ -31,7 +35,8 @@ const SWIPE_THRESHOLD = 96;
 
 const spring = { type: "spring", bounce: 0.15, duration: 0.4 } as const;
 
-export type ViewLog = DayLog & { pending?: boolean };
+/** `pending` while the server is saving it; `sync` when this device has changes to it the server doesn't have yet. */
+export type ViewLog = DayLog & { pending?: boolean; sync?: SyncMark };
 
 type EntryCardProps = {
   entry: ViewLog;
@@ -41,10 +46,12 @@ type EntryCardProps = {
   onEdit: () => void;
   onAddMore: () => void;
   onDelete: () => void;
+  /** Shows what's wrong with a change to the entry that couldn't be synced. */
+  onSyncIssue?: () => void;
 };
 
 /** A day's entry for one project: its text with highlights, the time on it, and its actions. */
-export function EntryCard({ entry, swipeEnabled, readOnly = false, onEdit, onAddMore, onDelete }: EntryCardProps) {
+export function EntryCard({ entry, swipeEnabled, readOnly = false, onEdit, onAddMore, onDelete, onSyncIssue }: EntryCardProps) {
   const x = useMotionValue(0);
   const deleteOpacity = useTransform(x, [-SWIPE_THRESHOLD, -16], [1, 0]);
   const name = entry.project?.name ?? "General";
@@ -125,6 +132,15 @@ export function EntryCard({ entry, swipeEnabled, readOnly = false, onEdit, onAdd
               {tags.note}
             </span>
           )}
+          {entry.sync === "waiting" && (
+            <span
+              title="Saved on this device. It syncs once Dailo can be reached."
+              className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+            >
+              <CloudUploadIcon className="size-3.5" aria-hidden />
+              <span className="sr-only sm:not-sr-only">Waiting to sync</span>
+            </span>
+          )}
           <span className="ml-auto shrink-0 text-xs font-medium tabular-nums">
             {entry.durationMinutes ? formatDuration(entry.durationMinutes) : "No time"}
           </span>
@@ -167,6 +183,30 @@ export function EntryCard({ entry, swipeEnabled, readOnly = false, onEdit, onAdd
         <div onClick={onBodyClick} className={cn("px-4 pt-1.5 pb-3.5", editable && "cursor-text")}>
           <EntryContent content={entry.content} />
         </div>
+        {(entry.sync === "conflict" || entry.sync === "failed") && (
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded-b-2xl border-t px-4 py-2 text-xs",
+              entry.sync === "conflict"
+                ? "border-amber-500/20 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                : "border-destructive/20 bg-destructive/10 text-destructive",
+            )}
+          >
+            {entry.sync === "conflict" ? (
+              <TriangleAlertIcon className="size-3.5 shrink-0" aria-hidden />
+            ) : (
+              <CloudAlertIcon className="size-3.5 shrink-0" aria-hidden />
+            )}
+            <span className="min-w-0 flex-1">
+              {entry.sync === "conflict"
+                ? "Changed on another device while you were offline."
+                : "A change you made offline couldn't be saved."}
+            </span>
+            <Button variant="outline" size="xs" className="-my-1 shrink-0 bg-background/60" onClick={onSyncIssue}>
+              {entry.sync === "conflict" ? "Review" : "See why"}
+            </Button>
+          </div>
+        )}
       </motion.div>
     </motion.li>
   );

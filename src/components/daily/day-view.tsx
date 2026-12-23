@@ -4,7 +4,7 @@ import { ChevronLeftIcon, ChevronRightIcon, LockIcon, PlusIcon } from "lucide-re
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef, useState } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { EntryCard, type ViewLog } from "@/components/daily/entry-card";
 import { WeekStrip } from "@/components/daily/week-strip";
 import { deleteEntry } from "@/components/entries/entry-actions";
@@ -12,12 +12,14 @@ import { CountUp } from "@/components/motion/count-up";
 import { JournalArt } from "@/components/motion/empty-art";
 import { easeOutExpo } from "@/components/motion/fade-in";
 import { type EntryChange, useQuickEntry } from "@/components/quick-entry-provider";
+import { useOutbox } from "@/components/sync/outbox-provider";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useArrowNavigation } from "@/hooks/use-arrow-navigation";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { addDays, formatDateKey, relativeDayLabel } from "@/lib/dates";
 import { isPlainClick } from "@/lib/events";
+import { entryState, withPending } from "@/lib/outbox";
 import type { DayTotal } from "@/lib/queries/work-logs";
 import { dayHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -36,7 +38,7 @@ function applyChanges(logs: ViewLog[], { date, changes }: { date: string; change
     if (change.type === "remove") return current.filter((log) => log.id !== change.id);
     const { entry } = change;
     if (entry.workDate !== date) return current.filter((log) => log.id !== entry.id);
-    const next: ViewLog = { ...entry, pending: true };
+    const next: ViewLog = { id: entry.id, ...entryState(entry), pending: true };
     return current.some((log) => log.id === entry.id)
       ? current.map((log) => (log.id === entry.id ? next : log))
       : [...current, next];
@@ -53,9 +55,14 @@ type DayViewProps = {
 
 export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProps) {
   const router = useRouter();
-  const { openQuickEntry, openEntryEditor, setViewedDate, registerOptimisticHandler } = useQuickEntry();
+  const { openQuickEntry, openEntryEditor, setViewedDay, registerOptimisticHandler } = useQuickEntry();
+  const outbox = useOutbox();
   const swipeEnabled = useMediaQuery("(pointer: coarse)");
-  const [optimisticLogs, applyOptimistic] = useOptimistic(logs, applyChanges);
+  const shownLogs = useMemo(() => withPending(logs, outbox.changes, date), [logs, outbox.changes, date]);
+  const [optimisticLogs, applyOptimistic] = useOptimistic<ViewLog[], { date: string; changes: EntryChange[] }>(
+    shownLogs,
+    applyChanges,
+  );
 
   // The strip and arrows follow the day being navigated to before the server responds.
   const [targetDate, setTargetDate] = useState(date);
@@ -71,9 +78,9 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
   const dateRef = useRef(date);
   useEffect(() => {
     dateRef.current = date;
-    setViewedDate(date);
-    return () => setViewedDate(null);
-  }, [date, setViewedDate]);
+    setViewedDay({ date, logs });
+    return () => setViewedDay(null);
+  }, [date, logs, setViewedDay]);
 
   const apply = (changes: EntryChange[]) => applyOptimistic({ date: dateRef.current, changes });
 
@@ -203,7 +210,8 @@ export function DayView({ date, today, subtitle, logs, weekTotals }: DayViewProp
                         readOnly={!editable}
                         onEdit={() => openEntryEditor(entry)}
                         onAddMore={() => openQuickEntry({ date, projectId: entry.project?.id ?? null })}
-                        onDelete={() => deleteEntry(entry, apply)}
+                        onDelete={() => deleteEntry(entry, apply, outbox)}
+                        onSyncIssue={() => outbox.showIssue(entry.id)}
                       />
                     ))}
                   </AnimatePresence>
