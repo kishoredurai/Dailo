@@ -440,6 +440,20 @@
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Switching between light and dark: the new theme grows over the old one as a circle, without the usual crossfade. */
+.theme-sweep::view-transition-old(root),
+.theme-sweep::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Colors switch at once while the theme changes; only the toggle's sun and moon keep their transition. */
+.theme-switching *:not([data-theme-icon]),
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
