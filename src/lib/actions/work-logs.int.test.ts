@@ -158,7 +158,28 @@ describe("logWork", () => {
 
   it("rejects a malformed client id", async () => {
     expect((await logWork(work, "temp-123")).ok).toBe(false);
+    expect((await logWork(work, crypto.randomUUID(), "change-1")).ok).toBe(false);
     expect(await db.select().from(workLogs)).toHaveLength(0);
+  });
+
+  it("adds to an existing entry only once when the same change is sent again", async () => {
+    const existing = await factories.createWorkLog(alice.id, { workDate: work.workDate, content: "Standup", durationMinutes: 15 });
+    const changeId = crypto.randomUUID();
+
+    expect((await logWork(work, changeId, changeId)).ok).toBe(true);
+    expect(await logWork(work, changeId, changeId)).toMatchObject({ ok: true, data: { id: existing.id } });
+    expect(await findLog(existing.id)).toMatchObject({ content: "Standup\n\n- Fixed the login redirect", durationMinutes: 60 });
+  });
+
+  it("can send a change again once what stopped it is fixed", async () => {
+    const full = await factories.createWorkLog(alice.id, { workDate: work.workDate, durationMinutes: 23 * 60 + 30 });
+    const changeId = crypto.randomUUID();
+
+    expect((await logWork(work, changeId, changeId)).ok).toBe(false);
+    await updateWorkLog(full.id, { ...work, content: "Did some work", durationMinutes: 60 });
+
+    expect((await logWork(work, changeId, changeId)).ok).toBe(true);
+    expect(await findLog(full.id)).toMatchObject({ durationMinutes: 105 });
   });
 
   it("only takes days up to 14 days before or after today", async () => {
@@ -275,6 +296,20 @@ describe("updateWorkLog", () => {
     expect(await findLog(moved.id)).toBeDefined();
   });
 
+  it("ignores an edit sent again after the entry has moved on", async () => {
+    const log = await factories.createWorkLog(alice.id);
+    const changeId = crypto.randomUUID();
+
+    expect((await updateWorkLog(log.id, { ...work, content: "First edit" }, changeId)).ok).toBe(true);
+    await updateWorkLog(log.id, { ...work, content: "Second edit" });
+
+    expect(await updateWorkLog(log.id, { ...work, content: "First edit" }, changeId)).toEqual({
+      ok: true,
+      data: { id: log.id, merged: false },
+    });
+    expect(await findLog(log.id)).toMatchObject({ content: "Second edit" });
+  });
+
   it("requires text", async () => {
     const log = await factories.createWorkLog(alice.id);
 
@@ -311,6 +346,17 @@ describe("deleteWorkLog", () => {
 
     expect(await deleteWorkLog(log.id)).toEqual({ ok: true, data: null });
     expect(await findLog(log.id)).toBeUndefined();
+  });
+
+  it("doesn't delete an entry brought back since, when the same delete is sent again", async () => {
+    const log = await factories.createWorkLog(alice.id, { workDate: work.workDate });
+    const changeId = crypto.randomUUID();
+
+    expect((await deleteWorkLog(log.id, changeId)).ok).toBe(true);
+    await logWork({ ...work, content: "Did some work", durationMinutes: 30 }, log.id);
+
+    expect(await deleteWorkLog(log.id, changeId)).toEqual({ ok: true, data: null });
+    expect(await findLog(log.id)).toBeDefined();
   });
 
   it("cannot delete another user's entry", async () => {

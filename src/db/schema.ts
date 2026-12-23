@@ -188,6 +188,23 @@ export const workLogs = pgTable(
   ],
 );
 
+/**
+ * Changes to entries that a browser sent under its own id. A browser that lost the
+ * connection before hearing back sends the change again, and finding it here stops
+ * it from being applied twice. Rows are pruned after a month.
+ */
+export const appliedChanges = pgTable(
+  "applied_changes",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("applied_changes_user_id_created_at_idx").on(table.userId, table.createdAt)],
+);
+
 export const pushSubscriptions = pgTable(
   "push_subscriptions",
   {
