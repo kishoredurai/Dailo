@@ -2,6 +2,10 @@
 
 A daily work log for people who juggle several projects. Type what you did, see where the week went, get a nudge when you forget, and keep a copy of everything in storage you own.
 
+![Dailo's Today page in the dark theme: a week strip, the day's totals, and entries for three projects and general work, one with a blocker and one with a note](docs/screenshots/today-dark.webp)
+
+More in [Screenshots](#screenshots); the latest changes are in [What's new](#whats-new).
+
 - **Today**: one entry per project per day, written like a note in paragraphs or bulleted and numbered lists. Swipe an entry left to delete it on a phone.
   - Work can be logged, edited or deleted for any day up to 14 days before or after today (in your time zone). Older entries stay visible but are read-only, and the date picker only offers days in that range. Restoring a backup isn't limited.
 - **Quick entry** (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>, or the + button on phones): `Fix invoice export @client-portal #1.5`
@@ -25,14 +29,81 @@ A daily work log for people who juggle several projects. Type what you did, see 
   - Once the admin turns them on, connect the SSO provider (such as Keycloak) or GitHub to sign in with them too. GitHub never creates an account, so people join with Google or the SSO provider first. Disconnecting needs a sign-in from the last 24 hours, and your last Google or SSO login stays connected.
   - Your email is how you sign in, so only the admin can change it. The admin's own email is changed in `.env`.
 - **Users**: the admin adds people by email, changes their name or email, disables or deletes accounts, can close sign-ups and turns sign-in with the SSO provider or GitHub on and off. They see how much each person logs, never what. See [Users and admins](#users-and-admins).
+- **Look and feel**: a light theme and a midnight-blue dark theme, or whichever the system uses. Switching sweeps the new theme across the screen from the theme button. Cards, rows and buttons react to hover (or to a tap on phones), totals count up, charts grow in and empty pages get small animated illustrations. The sign-in page has a 3D logo that turns slowly and leans toward the mouse, and the welcome screen after signing in spins it once. When the system asks for reduced motion, all of this stays still.
 - **Installable** as an app on phones and desktops (PWA).
+
+## Screenshots
+
+All of them use made-up demo data.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/quick-entry.webp" width="100%" alt="The Log work box with the Data pipeline project picked, Hours set to 2, and a second line ending in #blocker highlighted in red">
+      <br><b>Quick entry</b> (<kbd>⌘K</kbd>): <code>@data</code> picked the project, <code>#2</code> set the hours and <code>#blocker</code> marks the line.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/offline.webp" width="100%" alt="The Today page while offline: a Hiring entry marked Waiting to sync, and the header's Offline, 1 waiting panel listing that change">
+      <br><b>Offline</b>: a new entry waits on the device, marked "Waiting to sync", and the header lists what's still to go.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/weekly-report.webp" width="100%" alt="The Week report: totals, each project's share of the time, and a project-by-day table of hours">
+      <br><b>Week report</b>: hours by project and day. Click any of them to read the entries behind it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/monthly-report.webp" width="100%" alt="The Month report: a calendar where each day shows its total and a bar split by project, with week totals on the right">
+      <br><b>Month report</b>: each day's time split by project, with week totals.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/users.webp" width="100%" alt="The Users page: switches for sign-ups, Keycloak and GitHub, and five people with how they sign in, their hours and when they were last active">
+      <br><b>Users</b> (admin only): how each person signs in and how much they log, never what.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/sign-in.webp" width="100%" alt="The sign-in page: the 3D Dailo logo above the Continue with Google and Continue with Keycloak buttons">
+      <br><b>Sign-in</b> with Google, plus Keycloak once the admin turns it on.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/today-light.webp" width="100%" alt="The Today page in the light theme">
+      <br><b>Light theme</b>, or follow the system.
+    </td>
+    <td width="50%" valign="top">
+      <div align="center">
+        <img src="docs/screenshots/phone-dark.webp" width="36%" alt="Today on a phone in the dark theme, with a tab bar and a + button at the bottom">
+        <img src="docs/screenshots/phone-light.webp" width="36%" alt="Today on a phone in the light theme">
+      </div>
+      <b>Phones</b>: a tab bar, with + for quick entry.
+    </td>
+  </tr>
+</table>
+
+## What's new
+
+### December 23, 2026
+
+- **Offline changes**: work logged, edited or deleted while offline waits on the device and syncs by itself once Dailo can be reached again. A save that gets sent twice, say after the connection dropped mid-save, counts once. Nothing is overwritten: if an entry changed on another device in the meantime, you pick the version to keep.
+- **Google sign-in for everyone, the admin too**: the admin is the Google account of `ADMIN_EMAIL`, and passwords are gone.
+- **Keycloak or any other OpenID Connect provider** as a second way in, working like Google, with a switch for it in Users. GitHub sign-in got a switch there too.
+- **A new look**: the midnight dark theme with a slow glow drifting behind every page, a theme switch that sweeps across the screen, hover and press effects everywhere, numbers that count up, charts that grow in, animated empty states, and the 3D logo on the sign-in and welcome screens.
+
+Upgrading from an earlier version: set up [Google sign-in](#sign-in-with-google) first, because until the admin turns on another provider it's the only way in. A migration deletes the stored password hashes, `ADMIN_PASSWORD_HASH` and `make admin-password` are gone, and a leftover `ADMIN_PASSWORD_HASH` only logs a warning.
+
+### December 15, 2026
+
+- **Images from GitHub Actions**: pushes to `main`, `v*` tags and pull requests run lint, the type check and all the tests. Builds of `main` and `v*` tags then publish the production image to GHCR. See [Images from GitHub Actions](#images-from-github-actions).
+- **Ready for Kubernetes**: health probes, a migration script for a Job or init container, a non-root image that works with a read-only root filesystem, and rolling updates that reload open browsers instead of mixing versions. See [Kubernetes](#kubernetes).
 
 ## Tech stack
 
 | Area | What Dailo uses |
 | --- | --- |
 | Framework | [Next.js 16](https://nextjs.org) (App Router, Turbopack, Cache Components, Server Actions, standalone output), React 19 and TypeScript 5 |
-| UI | [Tailwind CSS 4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Radix UI](https://www.radix-ui.com), [Lucide](https://lucide.dev) icons, [Motion](https://motion.dev) animations, [Sonner](https://sonner.emilkowal.ski) toasts, [cmdk](https://cmdk.paco.me) for quick entry and the time zone picker, [Vaul](https://vaul.emilkowal.ski) drawers on phones, [React DayPicker](https://daypicker.dev) and the Geist font |
+| UI | [Tailwind CSS 4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on [Radix UI](https://www.radix-ui.com), [Lucide](https://lucide.dev) icons, [Motion](https://motion.dev) animations, [Sonner](https://sonner.emilkowal.ski) toasts, [cmdk](https://cmdk.paco.me) for quick entry and the time zone picker, [Vaul](https://vaul.emilkowal.ski) drawers on phones, [React DayPicker](https://daypicker.dev) and the Geist font. [three.js](https://threejs.org) draws the 3D logo and is only downloaded by the sign-in and welcome screens; the theme switch uses the View Transitions API |
 | Entry editor | [Tiptap 3](https://tiptap.dev) with its Markdown extension for writing entries, and [marked](https://marked.js.org) for showing them |
 | Data | [PostgreSQL 17](https://www.postgresql.org), [Drizzle ORM](https://orm.drizzle.team) and Drizzle Kit for the schema and migrations, the [postgres.js](https://github.com/porsager/postgres) driver, and [Zod 4](https://zod.dev) for validation |
 | Sign-in | [Better Auth](https://www.better-auth.com): Google, GitHub and OpenID Connect (Keycloak, Authentik and the like) sign-in, sessions stored in Postgres, and the admin tools |
@@ -41,6 +112,7 @@ A daily work log for people who juggle several projects. Type what you did, see 
 | Testing | [Vitest 5](https://vitest.dev) for unit tests and for integration tests against a real Postgres, ESLint 10 with Next.js's rules, and TypeScript's type check |
 | Running and deploying | Docker and Docker Compose on Node.js 24, a Makefile, GitHub Actions publishing images to GHCR, Kubernetes, or Vercel with Vercel Cron |
 | Installable app | A web app manifest, a hand-written service worker, and icons generated with [sharp](https://sharp.pixelplumbing.com) |
+| Offline changes | A queue per user in `localStorage`, sent to `/api/sync` by one tab at a time through the Web Locks API |
 
 ## Quick start
 
@@ -319,17 +391,19 @@ src/
 │   ├── (auth)/              sign-in page
 │   ├── (dashboard)/         Today, Reports (weekly, calendar), Projects, Settings, Profile, Users
 │   └── api/                 auth, avatars, backup (trigger, export), cron (reminders, backup), health probes, reports (export), sync (offline changes)
-├── components/              UI, grouped by page; components/ui holds shadcn/ui
+├── components/              UI, grouped by page; components/ui holds shadcn/ui, components/motion the animations and 3D logo
 ├── db/                      Drizzle schema and connection
 ├── instrumentation.ts       sets up the admin from .env when the server starts
 └── lib/
     ├── actions/             Server Actions
     ├── queries/             reads used by pages
     ├── backup/              exporter, restore and the GitHub, S3 and GCS (incl. the server's bucket) providers
-    ├── outbox.ts            changes kept on the device until they sync
+    ├── work-log-changes.ts  adding, editing and deleting entries, for Server Actions and /api/sync
+    ├── outbox.ts, sync.ts   changes kept on the device until they sync, and what /api/sync accepts
     ├── crypto.ts            AES-256-GCM credential vault
     └── push.ts, alerts.ts   Web Push, Telegram and webhooks
 .github/workflows/ci.yml     tests, then builds the image and pushes it to GHCR
+docs/screenshots/            the screenshots in this README
 drizzle/                     SQL migrations
 public/                      manifest.json, sw.js, icons
 scripts/                     cron loop, migrations for the production image, .env generator, icon generator
