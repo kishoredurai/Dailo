@@ -63,13 +63,19 @@ export const FOLD = {
   clip: { cx: 62.6, cy: 39.8, r: 28.8 },
 } as const;
 
-type Point = readonly [number, number];
+export type Point = readonly [number, number];
 
 /** The wave's leg: a cubic from the D's bottom left corner to the top of the hump. */
-const LEG: readonly [Point, Point, Point, Point] = [[7.75, 92.25], [7.75, 60.25], [22.5, 49], [31.5, 49]];
+export const LEG: readonly [Point, Point, Point, Point] = [[7.75, 92.25], [7.75, 60.25], [22.5, 49], [31.5, 49]];
+
+/** The hump turns clockwise on a circle of this radius, from the top of the leg to where the check begins. */
+export const HUMP_RADIUS = 14.24;
+
+/** Where the check begins, its corner and its tip. */
+export const CHECK: readonly [Point, Point, Point] = [[41.57, 53.17], [48.8, 60.4], [67.6, 41.6]];
 
 /** The wave's centerline: up from the D's corner, over the hump, down into the check and out. */
-export const WAVE_PATH = `M${LEG[0]}C${LEG.slice(1).join(" ")}A14.24 14.24 0 0 1 41.57 53.17L48.8 60.4 67.6 41.6`;
+export const WAVE_PATH = `M${LEG[0]}C${LEG.slice(1).join(" ")}A${HUMP_RADIUS} ${HUMP_RADIUS} 0 0 1 ${CHECK[0].join(" ")}L${CHECK[1].join(" ")} ${CHECK[2].join(" ")}`;
 export const WAVE_WIDTH = 13;
 export const WAVE_PAINT: LogoPaint = {
   from: [8, 86],
@@ -78,7 +84,7 @@ export const WAVE_PAINT: LogoPaint = {
 };
 
 /** How far up the leg, as a fraction of the cubic, it narrows from the D's width to the wave's. */
-const LEG_TAPER = 0.45;
+export const LEG_TAPER = 0.45;
 
 /**
  * The outline of the leg's bottom, which is as wide as the D and narrows to the wave's width on

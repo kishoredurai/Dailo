@@ -2,7 +2,8 @@
 
 import { useSelectedLayoutSegment } from "next/navigation";
 import { ViewTransition } from "react";
-import { LOGO_TRANSITION_NAME, LogoMark, Wordmark } from "@/components/logo";
+import { LOGO_TRANSITION_NAME, Wordmark } from "@/components/logo";
+import { Logo3D } from "@/components/motion/logo-3d";
 
 export function AuthBrand() {
   const segment = useSelectedLayoutSegment();
@@ -10,9 +11,9 @@ export function AuthBrand() {
   if (segment === "welcome") return null;
 
   return (
-    <div className="flex items-center gap-3 motion-safe:animate-float">
+    <div className="flex flex-col items-center gap-3 motion-safe:animate-float">
       <ViewTransition name={LOGO_TRANSITION_NAME} share="logo-morph" default="none">
-        <LogoMark className="size-11" intro ambient />
+        <Logo3D className="size-24" intro ambient />
       </ViewTransition>
       <Wordmark className="text-2xl" intro ambient />
     </div>

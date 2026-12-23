@@ -1,17 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { LogoMark } from "@/components/logo";
+import { createContext, use, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Logo3D } from "@/components/motion/logo-3d";
 import { postSignInPath } from "@/lib/redirects";
 
 const HOLD_MS = 1350;
 const EXIT_MS = 250;
+/** The longest the 3D mark's turn can keep the screen up past HOLD_MS, should it stall. */
+const FINALE_MAX_MS = 1400;
+
+/** Starts the 3D mark's turn while the screen is still holding, and makes the screen wait for it to land. */
+const FinaleContext = createContext<(turn: () => Promise<void>) => boolean>(() => false);
 
 /** Holds the welcome screen while the destination prefetches, then fades the text out and continues. */
 export function WelcomeSplash({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  const holding = useRef(true);
+  const turning = useRef<Promise<void>>(null);
 
   useEffect(() => {
     const next = postSignInPath(new URLSearchParams(window.location.search).get("next"));
@@ -20,18 +27,37 @@ export function WelcomeSplash({ children }: { children: React.ReactNode }) {
       router.replace(next);
       return;
     }
-    const leave = window.setTimeout(() => setLeaving(true), HOLD_MS);
-    const go = window.setTimeout(() => router.replace(next), HOLD_MS + EXIT_MS);
+    let cancelled = false;
+    let go = 0;
+    const leave = () => {
+      if (cancelled) return;
+      setLeaving(true);
+      go = window.setTimeout(() => router.replace(next), EXIT_MS);
+    };
+    const hold = window.setTimeout(() => {
+      holding.current = false;
+      if (!turning.current) return leave();
+      Promise.race([turning.current, new Promise((resolve) => window.setTimeout(resolve, FINALE_MAX_MS))]).then(leave);
+    }, HOLD_MS);
     return () => {
-      window.clearTimeout(leave);
+      cancelled = true;
+      window.clearTimeout(hold);
       window.clearTimeout(go);
     };
   }, [router]);
 
+  const startFinale = useCallback((turn: () => Promise<void>) => {
+    if (!holding.current) return false;
+    turning.current = turn();
+    return true;
+  }, []);
+
   return (
-    <div data-leaving={leaving || undefined} className="group/splash flex flex-col items-center gap-8">
-      {children}
-    </div>
+    <FinaleContext value={startFinale}>
+      <div data-leaving={leaving || undefined} className="group/splash flex flex-col items-center gap-8">
+        {children}
+      </div>
+    </FinaleContext>
   );
 }
 
@@ -46,5 +72,6 @@ export function WelcomeMark() {
     () => true,
   );
   const [intro] = useState(fromServer);
-  return <LogoMark className="size-20" intro={intro} ambient />;
+  const startFinale = use(FinaleContext);
+  return <Logo3D className="size-24" intro={intro} ambient finale={startFinale} />;
 }
